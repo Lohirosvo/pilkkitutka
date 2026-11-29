@@ -133,4 +133,10 @@ const kesk1 = [KS.lat, KS.lon];
 KS.seuraa = false; KS.zoomaa(2, 10, 10);
 ok(Math.abs(kesk1[0] - 62.97) < 1e-9 && Math.abs(kesk1[1] - 21.49) < 1e-9 && KS.z === 16 && Math.abs(KS.lat - 62.97) > 1e-5,
    'seurannassa lähennys pitää oman sijainnin keskellä; ilman seurantaa sormen kohta pysyy');
+// v014: kuollut alue – 5 m heilunta z16:ssa (~4,6 px) ei siirrä karttaa, 30 m siirtää pisteen keskelle
+const KD = new K.Kartta(kangas, { lat: 62.97, lon: 21.49, z: 16 }); KD.w = 400; KD.h = 600; KD.piirra = () => {};
+KD.seuraaSijaintia(62.97 + 5 / 111320, 21.49);
+const eiSiirtoa = KD.lat === 62.97;
+KD.seuraaSijaintia(62.97 + 30 / 111320, 21.49);
+ok(eiSiirtoa && Math.abs(KD.lat - (62.97 + 30 / 111320)) < 1e-9, 'seuranta: 5 m GPS-heilunta ei nyi karttaa, 30 m siirtymä keskittää');
 console.log('VIRHEITÄ:', virheita); process.exit(virheita ? 1 : 0);

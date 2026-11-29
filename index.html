@@ -1518,7 +1518,7 @@ function uusiSijainti(pos) {
     const r = PK.jalkiLisaa(JALKI, { t: GPS.t, lat: GPS.lat, lon: GPS.lon, tarkkuus: GPS.tarkkuus }, Date.now());
     if (r.lisatty || r.poistettu) { JALKI = r.jalki; jalkiMuuttui = true; tallennaJalki(false); paivitaPysahdykset(); }
   }
-  if (KARTTA) { KARTTA.gps = GPS; aloitaSeuranta(); if (KARTTA.seuraa) KARTTA.keskita(GPS.lat, GPS.lon); else KARTTA.piirra(); }
+  if (KARTTA) { KARTTA.gps = GPS; aloitaSeuranta(); if (KARTTA.seuraa) KARTTA.seuraaSijaintia(GPS.lat, GPS.lon); else KARTTA.piirra(); }
   paivitaJalkiTila(); paivitaKoordinaatit();
   const ak = aktiivinenReika();
   if ((ak ? ak.id : null) !== (KARTTA ? KARTTA.aktiivinenId : uusiSijainti.edAk)) { uusiSijainti.edAk = ak ? ak.id : null; korttiReika(); }

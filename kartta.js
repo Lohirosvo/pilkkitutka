@@ -1,7 +1,7 @@
 /* Pilkkitutka – kartta.js v014 (29.11.2026)
  * v014 (Hannu 29.11.: "Saisi pysyä piste paikalla ja kartta liikkua"; "mittajana"): seurannassa lähennys ja loitonnus
  *      (nipistys, napit, kaksoisnapautus) pitävät oman sijainnin keskellä eivätkä katkaise seurantaa; vain yhden sormen veto
- *      katkaisee. mittajana(lat, z): pyöreä matka (10 m … 50 km) ja sen pituus pikseleinä.
+ *      katkaisee. seuraaSijaintia: 12 px kuollut alue GPS-heiluntaa vastaan. mittajana(lat, z): pyöreä matka ja pituus px.
  * v013 (Hannu 29.11.: "Kartta ilman kenttää", vaihtoehto 2): oma taustakartta MML:n kuvista sivulta (hae_karttakuvat.py).
  *      Alueen sisällä MML-kuvat (meri z8–14, järvet z8–15, tarkemmalla zoomilla venytetään), muualla ja puuttuvissa kuvissa OSM.
  *      laatatAlueelle on sama kaava kuin Pythonissa: puhelimeen ladattava kuvajoukko = palvelimen kuvajoukko.
@@ -490,6 +490,12 @@
       return { lat_min: la0, lat_max: la1, lon_min: lo0, lon_max: lo1 };
     }
     keskita(lat, lon, z) { this.lat = lat; this.lon = lon; if (z) this.z = z; this._muuttui(); }
+    /** v014 seuranta: kartta siirtyy vasta, kun piste on yli kuollutPx keskeltä – GPS:n muutaman metrin heilunta
+     *  ei nyi koko karttaa (z16 12 px ≈ 13 m, z17 ≈ 6,5 m [L]). */
+    seuraaSijaintia(lat, lon, kuollutPx) {
+      const s = this.skaala(), dx = (mx(lon) - mx(this.lon)) * s, dy = (my(lat) - my(this.lat)) * s;
+      if (Math.hypot(dx, dy) > (kuollutPx == null ? 12 : kuollutPx)) this.keskita(lat, lon); else this.piirra();
+    }
     zoomaa(kerroin, x, y) {
       if (this.seuraa) x = y = undefined;   // v014: seurannassa oma sijainti pysyy keskellä
       x = x === undefined ? this.w / 2 : x; y = y === undefined ? this.h / 2 : y;
