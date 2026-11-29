@@ -37,7 +37,10 @@ MAX_AJO = 1500             # kuvaa ajoa kohden (4 ajoa/vrk -> koko alue muutamas
 VALI = 0.4                 # s pyyntöjen välillä, noin 2,5 pyyntöä/s [O]
 PERAKKAISET_VIRHEET = 3    # näin monta palvelinvirhettä peräkkäin -> lopetetaan tältä ajolta
 PAIVITYS_VRK = 60
-AIKARAJA_S = 900       # 15 min/ajo; työnkulun vaiheen katkaisu 25 min          # Hannu 29.11.2026: "kahden kuukauden välein"
+AIKARAJA_S = 900       # 15 min/ajo
+VALITALLENNUS = 500    # hakemisto talteen 500 kuvan välein (pitkä käsiajo)
+# Pitkä käsiajo (Hannu 29.11.2026: "olisiko 1.5-2 s ok niin olisi noin 18:00 tienoolla jo pitkällä?"):
+# KARTTA_AIKA_MIN enintään 300 min ja KARTTA_VALI vähintään 0,4 s (työnkulku: 300 min, 1,1 s -> n. 1,6 s/kuva).          # Hannu 29.11.2026: "kahden kuukauden välein"
 VERSIO = 1
 OTSAKE = {"User-Agent": "pilkkitutka/2 (github.com/Lohirosvo/pilkkitutka; taustakartta kerran 2 kk)"}
 LAHDE = "© Maanmittauslaitos, taustakarttasarja (avoin karttakuvapalvelu)"
@@ -136,6 +139,14 @@ def ika_vrk(pvm, nyt):
         return 9999
 
 
+def _kirjoita_indeksi(valimuisti, I):
+    os.makedirs(valimuisti, exist_ok=True)
+    tmp = os.path.join(valimuisti, "index.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(I, f, separators=(",", ":"))
+    os.replace(tmp, os.path.join(valimuisti, "index.json"))
+
+
 def paivita(valimuisti, sivu, api=None, loki=print, osoite=OSOITE, max_ajo=MAX_AJO, vali=VALI, nyt=None, alue_lista=None,
             aikaraja_s=AIKARAJA_S):
     """Hakee puuttuvat ja vanhentuneet kuvat (enintään max_ajo), kopioi kuvat sivulle ja kirjoittaa data/kartta.json.
@@ -177,6 +188,8 @@ def paivita(valimuisti, sivu, api=None, loki=print, osoite=OSOITE, max_ajo=MAX_A
             with open(p, "wb") as f:
                 f.write(data)
             I["tiilet"][k] = paiva; I["puuttuvat"].pop(k, None); haettu += 1; perakkain = 0
+            if haettu % VALITALLENNUS == 0:   # pitkä ajo: hakemisto välillä talteen
+                _kirjoita_indeksi(valimuisti, I)
         elif virhe == "puuttuu":
             I["puuttuvat"][k] = paiva; puuttuvia += 1; perakkain = 0
             if I["tiilet"].pop(k, None) and os.path.exists(polku(valimuisti, t)):
@@ -193,9 +206,7 @@ def paivita(valimuisti, sivu, api=None, loki=print, osoite=OSOITE, max_ajo=MAX_A
             time.sleep(vali)
     muuttui = bool(haettu or puuttuvia)
     if muuttui:
-        os.makedirs(valimuisti, exist_ok=True)
-        with open(os.path.join(valimuisti, "index.json"), "w", encoding="utf-8") as f:
-            json.dump(I, f, separators=(",", ":"))
+        _kirjoita_indeksi(valimuisti, I)
     # julkaisu: kuvat ja kuvaus
     lahde = os.path.join(valimuisti, KERROS)
     if os.path.isdir(lahde):
@@ -228,11 +239,16 @@ def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
     valimuisti = a[0] if len(a) > 0 else "kartta_valimuisti"
     sivu = a[1] if len(a) > 1 else "_site"
-    try:
-        enint = int(os.environ.get("KARTTA_MAX", MAX_AJO))
-    except ValueError:
-        enint = MAX_AJO
-    tulos = paivita(valimuisti, sivu, api=os.environ.get("MML_API_KEY") or None, max_ajo=enint)
+    def luku(nimi, oletus, ala, yla, tyyppi=float):
+        try:
+            return max(ala, min(yla, tyyppi(os.environ.get(nimi, oletus))))
+        except ValueError:
+            return oletus
+    enint = luku("KARTTA_MAX", MAX_AJO, 0, 20000, int)
+    aika_s = int(luku("KARTTA_AIKA_MIN", AIKARAJA_S / 60, 1, 300) * 60)
+    vali = luku("KARTTA_VALI", VALI, VALI, 10)          # ei koskaan nopeammin kuin 0,4 s
+    print(f"karttakuvat: enintään {enint} kuvaa, {aika_s // 60} min, väli {vali} s")
+    tulos = paivita(valimuisti, sivu, api=os.environ.get("MML_API_KEY") or None, max_ajo=enint, vali=vali, aikaraja_s=aika_s)
     ulos = os.environ.get("GITHUB_OUTPUT")
     if ulos:
         with open(ulos, "a", encoding="utf-8") as f:

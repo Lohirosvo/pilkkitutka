@@ -101,6 +101,21 @@ ulos = tempfile.mktemp(); os.environ["GITHUB_OUTPUT"] = ulos; os.environ.pop("MM
 _orig = K.alueet; K.alueet = lambda: ALUE
 K.main([vm, tempfile.mkdtemp()]); K.alueet = _orig
 tarkista(open(ulos).read().strip() == "muuttui=false", "main(): ilman avainta muuttui=false GITHUB_OUTPUTiin")
+# 8b. pitkä ajo: ympäristömuuttujat ja välitallennus
+_kutsut = []
+_orig_p = K.paivita; K.paivita = lambda *a, **k: (_kutsut.append(k), {"muuttui": False})[1]
+os.environ.update({"KARTTA_MAX": "20000", "KARTTA_AIKA_MIN": "300", "KARTTA_VALI": "1.1"}); K.main([tempfile.mkdtemp(), tempfile.mkdtemp()])
+os.environ.update({"KARTTA_MAX": "x", "KARTTA_AIKA_MIN": "9999", "KARTTA_VALI": "0.01"}); K.main([tempfile.mkdtemp(), tempfile.mkdtemp()])
+K.paivita = _orig_p
+for k in ("KARTTA_MAX", "KARTTA_AIKA_MIN", "KARTTA_VALI"): os.environ.pop(k)
+tarkista((_kutsut[0]["max_ajo"], _kutsut[0]["aikaraja_s"], _kutsut[0]["vali"]) == (20000, 18000, 1.1)
+         and (_kutsut[1]["max_ajo"], _kutsut[1]["aikaraja_s"], _kutsut[1]["vali"]) == (K.MAX_AJO, 18000, 0.4),
+         f"pitkä ajo 300 min / 1,1 s; rajat: aika enintään 300 min, väli vähintään 0,4 s ({[(x['max_ajo'], x['aikaraja_s'], x['vali']) for x in _kutsut]})")
+_orig_v = K.VALITALLENNUS; K.VALITALLENNUS = 3; vm4 = tempfile.mkdtemp(); _kirj = []
+_orig_k = K._kirjoita_indeksi; K._kirjoita_indeksi = lambda v, I: (_kirj.append(len(I["tiilet"])), _orig_k(v, I))
+K.paivita(vm4, sivu, osoite=OS, vali=0, loki=lambda s: None, alue_lista=ALUE, api=AVAIN, max_ajo=8)
+K._kirjoita_indeksi = _orig_k; K.VALITALLENNUS = _orig_v
+tarkista(_kirj[:2] == [3, 6] and json.load(open(os.path.join(vm4, "index.json")))["tiilet"], f"välitallennus kuvamäärin {_kirj}")
 # 9. oikeat alueet: tarkkuus ja määrä
 A = K.alueet(); kaikki_oikeat = set()
 for x in A: kaikki_oikeat |= set(K.laatat_alueelle(x["alue"], *x["z"]))
