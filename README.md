@@ -32,7 +32,7 @@ Data haetaan valmiiksi Actionsissa, koska puhelimen selain ei saa lukea monia ra
 **Kartta ilman kenttää** (Hannu 29.11.2026, "päivitetään vain kahden kuukauden välein"): `hae_karttakuvat.py` hakee
 Maanmittauslaitoksen avoimesta karttakuvapalvelusta taustakartan kuvat merialueille (tasot 8–14, n. 4 m/pikseli) ja
 järville (8–15), yhteensä noin 11 900 kuvaa. Avain on vain GitHubin salaisuutena `MML_API_KEY`, ei koodissa eikä lokissa.
-Kuormaa säästetään: vain ajastetuissa ajoissa, enintään 1 500 kuvaa ja 15 min ajossa, 0,4 s väli, kuva haetaan uudelleen
+Kuormaa säästetään: vain ajastetuissa ja käsin käynnistetyissä ajoissa (ei koodin latauksissa), enintään 1 500 kuvaa ja 15 min ajossa, 0,4 s väli, kuva haetaan uudelleen
 aikaisintaan 60 vrk kuluttua, ja kuvat säilyvät ajosta toiseen (actions/cache). Kuvat julkaistaan sivulle
 (`kartta/taustakartta/z/x/y.png`, kuvaus `data/kartta.json`), ja puhelin lataa ne sieltä alueittain kortista
 "Kartta ilman kenttää". OpenStreetMapin kuvia ei saa ladata ilman verkkoa käytettäväksi eikä hazorin kuvia tallenneta.
