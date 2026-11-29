@@ -200,7 +200,14 @@
   .karttatila { position: absolute; left: 8px; top: 8px; right: 70px; font-size: 13px; pointer-events: none; }
   /* v025 sijainti ja hätänumerot (Hannu 29.11.2026): koordinaatit aina kartalla, puhelin etusivun alimmaksi.
      Punainen on hätäsoiton merkitysväri kaikissa teemoissa; valkoinen #c62828:lla 5,6:1 [L]. */
-  .karttakoord { position: absolute; left: 6px; bottom: 32px; font-size: 12px; pointer-events: none;   /* ei z-indexiä: paneelit peittävät */
+  /* v028 (Hannu 29.11.2026): mittajana; lähdeteksti kasvoi MML-maininnasta kolmeen riviin ja peitti koordinaatit,
+     joten alaosa on pino: [mittajana, koordinaatit] ja sen alla lähdeteksti. Ei z-indexiä: paneelit peittävät. */
+  .karttaala { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-start;
+    gap: 3px; padding: 0 4px 2px 6px; pointer-events: none; }
+  .karttaala-rivi { display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap; }
+  .mittajana { font-size: 11px; font-weight: 700; color: #222; background: rgba(255, 255, 255, .8); border-radius: 4px; padding: 1px 5px 2px; }
+  .mittajana span { display: block; height: 6px; border: 2px solid #222; border-top: 0; margin-top: 1px; }
+  .karttakoord { font-size: 12px;
     background: var(--karttatila); color: var(--karttatila-teksti); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
   .koord { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .soitot { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -210,7 +217,7 @@
   a.soitto b { font-size: 20px; font-weight: 800; letter-spacing: .02em; }
   a.soitto:active { filter: brightness(1.15); }
   .karttatila span { display: inline-block; background: var(--karttatila); color: var(--karttatila-teksti); border-radius: 8px; padding: 2px 8px; margin: 0 4px 4px 0; }
-  .attr { position: absolute; right: 4px; bottom: 2px; font-size: 10px; background: rgba(255, 255, 255, .8); color: #222; padding: 1px 5px; border-radius: 4px; }
+  .attr { align-self: flex-end; font-size: 10px; background: rgba(255, 255, 255, .8); color: #222; padding: 1px 5px; border-radius: 4px; }
   .karttapaneeli { position: absolute; left: 0; right: 0; bottom: 0; max-height: 78%; overflow: auto; background: var(--tausta);
     color: var(--teksti); border-top: 2px solid var(--korostus); padding: 12px 14px; box-shadow: 0 -4px 14px rgba(0, 0, 0, .35); }
   .merkit { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
@@ -329,8 +336,10 @@
         <button id="k-kerrosnappi" aria-label="Kerrokset" hidden>≡</button>
       </div>
       <div class="karttatila" id="karttatila"></div>
-      <div class="karttakoord" id="karttakoord"></div>
-      <div class="attr" id="karttaattr">© OpenStreetMap-tekijät · syvyys Traficom · väylät Väylävirasto · jää, virta Copernicus · heikot jäät T. Lahtonen (hazor.iki.fi) · ei navigointiin</div>
+      <div class="karttaala">   <!-- v028: mittajana ja koordinaatit lähdetekstin yläpuolella, mikään ei peity -->
+        <div class="karttaala-rivi"><div class="mittajana" id="mittajana" aria-label="Mittakaava"></div><div class="karttakoord" id="karttakoord"></div></div>
+        <div class="attr" id="karttaattr">© OpenStreetMap-tekijät · syvyys Traficom · väylät Väylävirasto · jää, virta Copernicus · heikot jäät T. Lahtonen (hazor.iki.fi) · ei navigointiin</div>
+      </div>
       <div class="karttapaneeli" id="karttapaneeli" hidden></div>
       <div class="salmityokalu" id="salmityokalu" hidden></div>
     </div>
@@ -385,7 +394,7 @@
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v027';
+const VERSIO = 'v028';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -1509,7 +1518,7 @@ function uusiSijainti(pos) {
     const r = PK.jalkiLisaa(JALKI, { t: GPS.t, lat: GPS.lat, lon: GPS.lon, tarkkuus: GPS.tarkkuus }, Date.now());
     if (r.lisatty || r.poistettu) { JALKI = r.jalki; jalkiMuuttui = true; tallennaJalki(false); paivitaPysahdykset(); }
   }
-  if (KARTTA) { KARTTA.gps = GPS; if (KARTTA.seuraa) KARTTA.keskita(GPS.lat, GPS.lon); else KARTTA.piirra(); }
+  if (KARTTA) { KARTTA.gps = GPS; aloitaSeuranta(); if (KARTTA.seuraa) KARTTA.keskita(GPS.lat, GPS.lon); else KARTTA.piirra(); }
   paivitaJalkiTila(); paivitaKoordinaatit();
   const ak = aktiivinenReika();
   if ((ak ? ak.id : null) !== (KARTTA ? KARTTA.aktiivinenId : uusiSijainti.edAk)) { uusiSijainti.edAk = ak ? ak.id : null; korttiReika(); }
@@ -1678,7 +1687,7 @@ function avaaKartta() {
     KARTTA = new PK.Kartta($('kartta'), alku);
     KARTTA.jalki = JALKI; KARTTA.pisteet = PISTEET; KARTTA.reiat = REIAT; KARTTA.leiri = ASET.leiri; KARTTA.gps = GPS;
     KARTTA.vaarat = (window.PILKKI_VAARAT && window.PILKKI_VAARAT.alueet) || [];
-    KARTTA.onMuutos = () => { lataaSyvyydet(); lataaVaylat(); lataaPurot(); paivitaKarttaTila(); tallennaNakyma(); paivitaAttr(); };
+    KARTTA.onMuutos = () => { lataaSyvyydet(); lataaVaylat(); lataaPurot(); paivitaKarttaTila(); tallennaNakyma(); paivitaAttr(); paivitaMittajana(); };
     KARTTA.onTap = (os, lat, lon) => {
       if (SALMI_PIIRTO) return salmiNapautus(lat, lon);
       if (OTTI_PIIRTO) return ottiNapautus(lat, lon);
@@ -1695,7 +1704,7 @@ function avaaKartta() {
     $('k-kerrosnappi').onclick = () => document.body.classList.toggle('kerrokset-auki');
     $('k-miinus').onclick = () => KARTTA.zoomaa(0.5);
     $('k-minuun').onclick = () => {
-      KARTTA.seuraa = !KARTTA.seuraa;
+      KARTTA.seuraa = !KARTTA.seuraa; KARTTA.seurantaPaatetty = true;
       if (KARTTA.seuraa && GPS) KARTTA.keskita(GPS.lat, GPS.lon, Math.max(KARTTA.z, 15));
       paivitaKarttaTila();
     };
@@ -1704,6 +1713,7 @@ function avaaKartta() {
     paivitaPysahdykset();
     asetaOmatKuvat();
   }
+  aloitaSeuranta(); paivitaMittajana();
   laskeLadatut();
   KARTTA.leiri = ASET.leiri; KARTTA.reiat = REIAT;
   sidoKerrokset(); korttiKerrokset();
@@ -2332,6 +2342,22 @@ function koordTeksti(lat, lon) {
     return `${v < 0 ? neg : pos} ${String(d).padStart(n, '0')}°${m.toFixed(3).padStart(6, '0').replace('.', ',')}′`;
   };
   return osa(lat, 'N', 'S', 2) + ' ' + osa(lon, 'E', 'W', 2);
+}
+// v028 (Hannu 29.11.2026: "Täplä liikkuu kartalla missä olen. Saisi pysyä piste paikalla ja kartta liikkua"):
+// seuranta päälle itsestään, kun ensimmäinen sijainti osuu näkyvälle kartalle (jäällä). Kotona suunnitellessa sijainti on
+// kartan ulkopuolella, eikä kartta hyppää kotiin. Yhden sormen veto katkaisee seurannan, ⌖ palauttaa.
+function aloitaSeuranta() {
+  if (!KARTTA || !GPS || KARTTA.seurantaPaatetty || KARTTA.vainNapautus) return;
+  KARTTA.seurantaPaatetty = true;
+  const A = KARTTA.nakyvaAlue();
+  if (GPS.lat >= A.lat_min && GPS.lat <= A.lat_max && GPS.lon >= A.lon_min && GPS.lon <= A.lon_max) {
+    KARTTA.seuraa = true; KARTTA.keskita(GPS.lat, GPS.lon); paivitaKarttaTila();
+  }
+}
+function paivitaMittajana() {
+  const el = $('mittajana'); if (!el || !KARTTA) return;
+  const M = PK.mittajana(KARTTA.lat, KARTTA.z, 110);
+  el.innerHTML = `${M.teksti}<span style="width:${Math.round(M.px)}px"></span>`;
 }
 function sijaintiTeksti() {
   if (!GPS) return { koord: null, lisa: KARTTA_GPS_VIRHE ? KARTTA_GPS_VIRHE : 'odotetaan GPS:ää…' };
@@ -3016,8 +3042,9 @@ function vaihdaAlue(k) {
   ASET.alue = k; kirjoitaLS('pilkki_asetukset', ASET);
   SIJ = null; asetaPaikka(); korttiAlue();
   if (KARTTA) {
-    const n = ASET.nakymat[k] || alue().kartta; KARTTA.seuraa = false; suljePaneeli();
+    const n = ASET.nakymat[k] || alue().kartta; KARTTA.seuraa = false; KARTTA.seurantaPaatetty = false; suljePaneeli();
     KARTTA.keskita(n.lat, n.lon, n.z);
+    aloitaSeuranta();   // v028: olet valitun alueen kartalla -> seuranta päälle
   }
   if (onJarvi()) lataaJarviSyvyys();
   if (LPAIKKA_PIIRTO) lopetaLpaikka();

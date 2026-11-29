@@ -11,7 +11,7 @@ TESTIT = [  # (komento, tiedosto) – nopeimmat ensin
     ("python", "testaa_syvyysvaihe.py"), ("python", "testaa_vaylavaihe.py"), ("python", "testaa_jarvivaihe.py"),
     ("python", "testaa_jaahavaintovaihe.py"), ("python", "testaa_hazorvaihe.py"), ("python", "testaa_purovaihe.py"),
     ("python", "testaa_karttakuvavaihe.py"),
-    ("python", "testaa_savu_sivu.py"), ("python", "testaa_offline_kartta.py"),
+    ("python", "testaa_savu_sivu.py"), ("python", "testaa_offline_kartta.py"), ("python", "testaa_seuranta.py"),
 ]
 kaatuneet = []
 for kieli, f in TESTIT:

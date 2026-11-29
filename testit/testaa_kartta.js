@@ -121,4 +121,16 @@ const syvaKeski = P => { let paras = -1, pq = 0;   // luokan 2 ruutu, jonka 7×7
   return [la, P.lansiLon + (i + 0.5) * P.ruutu / (111320 * Math.cos(la * Math.PI / 180))]; };
 const SH = K.puraSyvyys(JS.hirvijarvi.kayrat), syvaH = syvaKeski(HJ);
 ok(K.kayratJanalla([SH], [syvaH[0], syvaH[1] - 0.012], [syvaH[0], syvaH[1] + 0.012]).length >= 1, 'salmityökalu: Hirvijärven syvänteen läpi kulkeva jana ylittää käyrän');
+// v014: mittajana (Web Mercator m/px = 40 075 017·cos(lat)/(256·2^z); 63° z14 = 4,34 m/px [L])
+const M14 = K.mittajana(63, 14, 110), M12 = K.mittajana(63, 12, 110), M18 = K.mittajana(63, 18, 110);
+ok(M14.teksti === '200 m' && Math.abs(M14.px - 200 / 4.3426) < 0.5 && M12.teksti === '1 km' && M18.teksti === '20 m'
+   && [M14, M12, M18].every(m => m.px <= 110 && m.px > 40), `mittajana: z14 ${M14.teksti} ${M14.px.toFixed(1)} px, z12 ${M12.teksti}, z18 ${M18.teksti}`);
+// v014: seurannassa zoom pitää keskipisteen (oma sijainti) paikallaan, ilman seurantaa ankkuri pysyy sormen alla
+const kangas = { getContext: () => ({}), style: {}, addEventListener: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+const KS = new K.Kartta(kangas, { lat: 62.97, lon: 21.49, z: 14 }); KS.w = 400; KS.h = 600; KS.piirra = () => {};
+KS.seuraa = true; KS.zoomaa(2, 10, 10);
+const kesk1 = [KS.lat, KS.lon];
+KS.seuraa = false; KS.zoomaa(2, 10, 10);
+ok(Math.abs(kesk1[0] - 62.97) < 1e-9 && Math.abs(kesk1[1] - 21.49) < 1e-9 && KS.z === 16 && Math.abs(KS.lat - 62.97) > 1e-5,
+   'seurannassa lähennys pitää oman sijainnin keskellä; ilman seurantaa sormen kohta pysyy');
 console.log('VIRHEITÄ:', virheita); process.exit(virheita ? 1 : 0);
