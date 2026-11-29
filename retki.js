@@ -1,4 +1,7 @@
-/* Pilkkitutka – retki.js v011 (28.11.2026): Hannun välineet oletuksena, kuomukärry, reitin vaarat.
+/* Pilkkitutka – retki.js v012 (29.11.2026): eteneminen 30 ja 60 min saapumisesta samalla matka-aikakaavalla kuin meno
+ *   (rannan 20 km/h -vyöhyke mukana). Hannu 29.11.2026: Geminin "30 min / 1 h saapumisen jälkeen" = kuinka kauas ehtii,
+ *   kun välineen purku ja käynnistys on vähennetty; purkuajat "varsin ok".
+ * v011 (28.11.2026): Hannun välineet oletuksena, kuomukärry, reitin vaarat.
  * Hannu 24.11.2026: "Liitä pilkkitutkaan niin että käyttää sääennustetta hyväksi vähän paremmin kuin gemini"
  * (Geminin "Pilkkilogistiikka Pro 3.1").
  * Geminiltä pidetty: kulkuvälineet, kuorma, purkuaika, nopeuden hidastuminen lumessa ja sohjossa, jumiutumisrajat,
@@ -126,6 +129,16 @@
     return (ranta / rantaS + (ajo - ranta) / s + kav / KAVELY_KMH) * 60;
   }
 
+  /** Kuinka kauas (km) ehtii `min` minuutissa saapumisesta: purku vähennetään ja loppu on matkaMin:n käänteisarvo
+   *  (puolitushaku 1 m:iin), joten rantavyöhyke ja kävely pysäköinniltä lasketaan kuten menomatkassa [L]. */
+  function etenema(v, min, s, pysM) {
+    const vapaa = min - v.purku;
+    if (!(vapaa > 0) || !(s > 0)) return 0;
+    let a = 0, b = 200;
+    while (b - a > 0.001) { const m = (a + b) / 2; if (matkaMin(v, m, s, pysM) <= vapaa) a = m; else b = m; }
+    return a;
+  }
+
   /**
    * Arvio yhdelle välineelle.
    * o: { km, suunta (lähtö -> kohde), jaaCm (tehollinen), lumi, sohjo, kohvaRaja (cm lunta, jolla vesi nousee), kuorma,
@@ -187,14 +200,10 @@
       const jaalla = (2 * o.km / Math.max(1.2, (nMeno + nPaluu) / 2)) * v.lh * (o.bensa || 1.85);
       kulut = { yht: tieKarry + jaalla, karry: tieKarry - tie, jaalla };
     }
-    const etenema60 = (() => {
-      const vapaa = 60 - v.purku; if (vapaa <= 0) return 0;
-      const kav = pys / 1000, kavMin = kav / KAVELY_KMH * 60;
-      return vapaa <= kavMin ? vapaa / 60 * KAVELY_KMH : kav + (vapaa - kavMin) / 60 * nMeno;
-    })();
+    const etenema30 = etenema(v, 30, nMeno, pys), etenema60 = etenema(v, 60, nMeno, pys);
     return { v, massa, vaad, vaadHalkeama: vaad != null ? vaad * Math.SQRT2 : null, jaaTila, kapOk, pys, nMeno, nPaluu, menoMin, paluuMin,
       menoAlku, menoLoppu, paluuAlku, paluuLoppu, sMeno, sPaluu, hyyMeno, hyyPaluu, hyyPaikalla, sade, lumiPaluu, sohjoPaluu,
-      jumi: jumiMeno || jumiPaluu, puuska, pimeaMeno, pimeaPaluu, huom, haitta, kulut, etenema60 };
+      jumi: jumiMeno || jumiPaluu, puuska, pimeaMeno, pimeaPaluu, huom, haitta, kulut, etenema30, etenema60 };
   }
   const fmt = (x, d = 0) => x == null || !isFinite(x) ? '–' : (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',').replace('-', '−');
 
@@ -252,7 +261,7 @@
   }
 
   const PilkkiRetki = { OLETUS_KAYTOSSA, reittiVaarat, FMI_KANTAVUUS, GOLD_A, JALAN_MIN_CM, HYY_TASOT, VALINEET, KUORMA, LAJI, vaadittuJaa, tehollinenJaa, hyytavyys, kulkuTuuli,
-    hyyTaso, saaAjalla, sadeValilla, suunta, mista, nopeus, jumi, pysakointi, matkaMin, arvioi, jarjesta, kelpaa, lahtoikkuna, fmt };
+    hyyTaso, saaAjalla, sadeValilla, suunta, mista, nopeus, jumi, pysakointi, matkaMin, etenema, arvioi, jarjesta, kelpaa, lahtoikkuna, fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = PilkkiRetki;
   else root.PilkkiRetki = PilkkiRetki;
 })(typeof window !== 'undefined' ? window : this);

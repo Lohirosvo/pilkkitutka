@@ -378,12 +378,13 @@
 'use strict';
 /* Pilkkitutka v006 (24.11.2026) – järvi-ikkunat (Lappajärvi, Varpula, Hirvijärvi), kokonäyttö.
    v005 (23.11.2026) – tilannekuva, jääturva, kartta (salmet, väylät, pohjan lämpö, virtaviivat), reikäloki.
+   v026 (29.11.2026) – retki: eteneminen 30 ja 60 min saapumisesta (purku vähennetty, rannan 20 km/h -vyöhyke mukana).
    v025 (29.11.2026) – sijainti (asteet ja desimaaliminuutit) etusivun hätäkortissa ja aina kartalla; meripelastus 0294 1000 ja 112.
    v024 (28.11.2026) – purot (MML INSPIRE-vesistöt): viimeiset 400 m ennen rantaa ja suu, meri ja järvet, kerros Purot.
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v025';
+const VERSIO = 'v026';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -2556,10 +2557,11 @@ function korttiRetki(c) {
   // kaikki välineet
   h += `<div class="rt-lista">${tulokset.map(r => `<div class="lt-rivi pieni ${PR.kelpaa(r) ? '' : 'hiljainen'}">
       <b>${esc(r.v.nimi)}</b> · ${tila(r)} (${fi(r.vaad, 1)} cm) · ${r.jumi ? `<b>${esc(r.jumi)}</b>` : `${fi(r.menoMin)} / ${fi(r.paluuMin)} min`}${r.kapOk ? '' : ' · kuorma ei mahdu'}
-      · purevuus ${fi(Math.min(r.hyyMeno ?? 99, r.hyyPaluu ?? 99))} °C · 60 min: ${fi(r.etenema60, 1)} km${r.kulut ? ` · ${fi(r.kulut.yht, 1)} €` : ''}</div>`).join('')}</div>`;
+      · purevuus ${fi(Math.min(r.hyyMeno ?? 99, r.hyyPaluu ?? 99))} °C · 30 / 60 min: ${fi(r.etenema30, 1)} / ${fi(r.etenema60, 1)} km${r.kulut ? ` · ${fi(r.kulut.yht, 1)} €` : ''}</div>`).join('')}</div>`;
   h += `<details><summary>Kulkuvälineet ja massat</summary>
       <p class="pieni hiljainen">Oletuksena käytössä nastakengät + ahkio, potkukelkka ja sähköpyörä + ahkio. Massa = väline + kuljettaja + varusteet. Vaadittu jää: Ilmatieteen laitoksen taulukko (20 cm / 2,0 t … 100 cm / 48 t),
-        alle 2 t Goldin kaava h = √(m/5) [L], jalan vähintään 5 cm (SUH). Mönkijän kuivapaino 332 kg (Polaris) [T], muut [O].</p>
+        alle 2 t Goldin kaava h = √(m/5) [L], jalan vähintään 5 cm (SUH). Mönkijän kuivapaino 332 kg (Polaris) [T], muut [O].
+        30 / 60 min = kuinka kauas ehdit rantaan saapumisesta, kun purku ja käynnistys (${PR.VALINEET.map(v => fi(v.purku)).join('/')} min, Gemini [O]) on vähennetty; moottorilla rannan läheltä enintään 20 km/h.</p>
       ${PR.VALINEET.map(v => `<div class="rivi rt-valine"><label class="kytkin"><input type="checkbox" data-rt-v="${v.id}" ${(R.kaytossa || PR.OLETUS_KAYTOSSA).includes(v.id) ? 'checked' : ''}> ${esc(v.nimi)}</label>
         <input type="number" inputmode="numeric" min="50" max="3000" data-rt-m="${v.id}" value="${R.massat[v.id] || v.massa}" aria-label="massa kg (${esc(v.nimi)})"><span class="pieni">kg</span></div>`).join('')}</details>
     <details><summary>Kala ja pysäköinti</summary><div class="rivi">
