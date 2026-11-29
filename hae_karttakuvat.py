@@ -14,7 +14,7 @@ Ajo työnkulussa:  python hae_karttakuvat.py VÄLIMUISTI SIVU
   VÄLIMUISTI = actions/cachen säilyttämä kansio (kuvat + index.json), SIVU = _site.
   Kirjoittaa SIVU/kartta/taustakartta/{z}/{x}/{y}.png ja SIVU/data/kartta.json. Ilman avainta julkaisee välimuistin sellaisenaan.
   GitHubin $GITHUB_OUTPUT: muuttui=true, jos välimuisti muuttui (tallennetaan vain silloin).
-  KARTTA_MAX: kuvia enintään tässä ajossa (työnkulku: ajastettu 1500, lataus 0 = vain julkaisu).
+  KARTTA_MAX: kuvia enintään tässä ajossa (työnkulku: ajastettu ja käsiajo 1500, koodin lataus 0 = vain julkaisu).
 
 Laattojen valinta (sama kaava kartta.js:n laatatAlueelle):
   x = floor((lon + 180) / 360 · 2^z), y = floor((1 − asinh(tan φ) / π) / 2 · 2^z); alueen kaikki x0..x1 × y0..y1.
