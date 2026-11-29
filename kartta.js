@@ -1,4 +1,7 @@
-/* Pilkkitutka – kartta.js v013 (29.11.2026)
+/* Pilkkitutka – kartta.js v014 (29.11.2026)
+ * v014 (Hannu 29.11.: "Saisi pysyä piste paikalla ja kartta liikkua"; "mittajana"): seurannassa lähennys ja loitonnus
+ *      (nipistys, napit, kaksoisnapautus) pitävät oman sijainnin keskellä eivätkä katkaise seurantaa; vain yhden sormen veto
+ *      katkaisee. seuraaSijaintia: 12 px kuollut alue GPS-heiluntaa vastaan. mittajana(lat, z): pyöreä matka ja pituus px.
  * v013 (Hannu 29.11.: "Kartta ilman kenttää", vaihtoehto 2): oma taustakartta MML:n kuvista sivulta (hae_karttakuvat.py).
  *      Alueen sisällä MML-kuvat (meri z8–14, järvet z8–15, tarkemmalla zoomilla venytetään), muualla ja puuttuvissa kuvissa OSM.
  *      laatatAlueelle on sama kaava kuin Pythonissa: puhelimeen ladattava kuvajoukko = palvelimen kuvajoukko.
@@ -31,6 +34,15 @@
 
   // ------------------------------------------------------------ projektio (Web Mercator, yksikköneliö)
   const TILE = 256;
+  const MITTA_ASKEL = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+  /** Mittajana: suurin pyöreä matka, jonka pituus on enintään maxPx. Web Mercator: m/px = 40 075 017·cos(lat) / (256·2^z). */
+  function mittajana(lat, z, maxPx) {
+    maxPx = maxPx || 110;
+    const mPx = 40075016.7 * Math.cos(lat * Math.PI / 180) / (TILE * Math.pow(2, z));
+    let m = MITTA_ASKEL[0];
+    for (const a of MITTA_ASKEL) if (a / mPx <= maxPx) m = a;
+    return { m, px: m / mPx, teksti: m >= 1000 ? (m / 1000) + ' km' : m + ' m' };
+  }
   /** Laatta (x, y) zoomilla z: OSM-kaava; sama kuin hae_karttakuvat.laatta (rajattu 0..2^z−1). */
   function laattaXY(lat, lon, z) {
     const n = Math.pow(2, z), r = lat * Math.PI / 180;
@@ -478,7 +490,14 @@
       return { lat_min: la0, lat_max: la1, lon_min: lo0, lon_max: lo1 };
     }
     keskita(lat, lon, z) { this.lat = lat; this.lon = lon; if (z) this.z = z; this._muuttui(); }
+    /** v014 seuranta: kartta siirtyy vasta, kun piste on yli kuollutPx keskeltä – GPS:n muutaman metrin heilunta
+     *  ei nyi koko karttaa (z16 12 px ≈ 13 m, z17 ≈ 6,5 m [L]). */
+    seuraaSijaintia(lat, lon, kuollutPx) {
+      const s = this.skaala(), dx = (mx(lon) - mx(this.lon)) * s, dy = (my(lat) - my(this.lat)) * s;
+      if (Math.hypot(dx, dy) > (kuollutPx == null ? 12 : kuollutPx)) this.keskita(lat, lon); else this.piirra();
+    }
     zoomaa(kerroin, x, y) {
+      if (this.seuraa) x = y = undefined;   // v014: seurannassa oma sijainti pysyy keskellä
       x = x === undefined ? this.w / 2 : x; y = y === undefined ? this.h / 2 : y;
       const [la, lo] = this.latLon(x, y);
       this.z = Math.max(this.zMin, Math.min(this.zMax, this.z + Math.log2(kerroin)));
@@ -1148,7 +1167,6 @@
           o.x = x; o.y = y;
           const [a, b] = [...this._osoittimet.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d > 10 && this._nipistys.d > 10) { this.zoomaa(d / this._nipistys.d, (a.x + b.x) / 2, (a.y + b.y) / 2); this._nipistys.d = d; }
-          this.seuraa = false;
         }
       });
       const loppu = e => {
@@ -1235,7 +1253,7 @@
   const PilkkiKartta = { TILE, HAZOR_JUURI, mx, my, mLat, mLon, etaisyysM, JALKI, jalkiLisaa, jalkiAlfa, jalkiOsat, PYSAHDYS, pysahdykset,
     puraSyvyys, MERKIT, REIKA, LAJIT, reikaViimeisin, aktiivinenReika, saalisYhteenveto, paalaji, lajiTeksti, yhteenvetoTeksti,
     lajienSyvyydet, syvTeksti, jaaVari, JAA_SELITE, lahinAika, puraVaylat, puraPurot, PURO_VARI, lahinVayla, merkkiTyyli, merkkiKuvaus, lampoVari,
-    LAMPO_ASTEIKKO, laattaXY, laatatAlueelle, laattaRajat, kayratJanalla, kentta, VirtaAnimaatio, luokkaRajat, puraJarvi, jarviSyvyys, JARVI_VARIT, Kartta };
+    LAMPO_ASTEIKKO, mittajana, laattaXY, laatatAlueelle, laattaRajat, kayratJanalla, kentta, VirtaAnimaatio, luokkaRajat, puraJarvi, jarviSyvyys, JARVI_VARIT, Kartta };
   if (typeof module !== 'undefined' && module.exports) module.exports = PilkkiKartta;
   else root.PilkkiKartta = PilkkiKartta;
 })(typeof window !== 'undefined' ? window : this);

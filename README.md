@@ -51,6 +51,7 @@ Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json
 - `testaa_savu_sivu.py`: sivu selaimessa testidatalla (`testit/data__*.json`), kaikki alueet, välilehdet ja teemat
 - `testaa_karttakuvavaihe.py`: karttakuvien haku valepalvelimesta (raja, järjestys, 60 vrk, virheet, avain ei lokissa)
 - `testaa_offline_kartta.py`: lataus puhelimeen, piirto, sovelluspäivitys ja sivu ilman verkkoa service workerin kanssa
+- `testaa_seuranta.py`: seuranta (piste keskellä, kartta liikkuu), mittajana ja kartan alaosan asettelu
 
 Koodin lataus (push) → testit → haku → julkaisu. Kaatuneet testit = ei julkaisua (punainen ajo).
 Ajastetut haut eivät aja testejä, jotta data pysyy tuoreena; ne julkaisevat varaston koodin sellaisenaan, joten
