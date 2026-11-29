@@ -71,4 +71,16 @@ ok(sat && dSat && dSat.d < 150, `Åminnen luiska ${dSat ? Math.round(dSat.d) : '
 const hog = { lat: dms(62, 58, 57.59), lon: dms(21, 23, 39.20) }, med = { lat: dms(62, 57, 48.78), lon: dms(21, 21, 57.91) };
 const lHog = R.reittiVaarat(hog, { lat: hog.lat, lon: hog.lon + 1e-6 }, VA.alueet.filter(a => a.lahde === 'aminne'), [], [], 500), lMed = R.reittiVaarat(med, { lat: med.lat, lon: med.lon + 1e-6 }, VA.alueet.filter(a => a.lahde === 'aminne'), [], [], 500);
 ok(lHog.length && lHog[0].d < 120 && lMed.length && lMed[0].d < 120, `Högskäretin kärki ${Math.round(lHog[0].d)} m ja Medalskäretin kärki ${Math.round(lMed[0].d)} m lähimmästä alueesta (kartassa kärjissä on virta-alueet)`);
+// v012 (Hannu 29.11.2026): eteneminen 30 / 60 min saapumisesta = purku vähennetty + matkaMin:n käänteisarvo
+for (const id of ['jalka', 'pyora', 'monkija']) {
+  const r = R.arvioi(V(id), Object.assign({}, pohja, { lahtoMs: Date.UTC(2026, 10, 25, 7) })), v = V(id);
+  const t60 = v.purku + R.matkaMin(v, r.etenema60, r.nMeno, r.pys), t30 = v.purku + R.matkaMin(v, r.etenema30, r.nMeno, r.pys);
+  ok(r.etenema30 > 0 && r.etenema60 > r.etenema30 && near(t60, 60, 0.1) && near(t30, 30, 0.1),
+    `${id}: 30 min ${r.etenema30.toFixed(2)} km, 60 min ${r.etenema60.toFixed(2)} km; takaisin laskettuna ${t30.toFixed(1)} / ${t60.toFixed(1)} min (purku ${v.purku})`);
+  const r2 = R.arvioi(V(id), Object.assign({}, pohja, { km: r.etenema60, lahtoMs: Date.UTC(2026, 10, 25, 7) }));
+  ok(near(r2.menoMin, 60, 0.2), `${id}: menomatka ${r.etenema60.toFixed(2)} km kestää ${r2.menoMin.toFixed(1)} min = 60 min`);
+}
+{ const v = V('monkija'), s = 30, pys = 150, ilman = (60 - v.purku - pys / 1000 / 3.8 * 60) / 60 * s + pys / 1000;
+  ok(R.etenema(v, 60, s, pys) < ilman - 0.05, `mönkijä: rannan 20 km/h -vyöhyke lyhentää 60 min etenemää (${R.etenema(v, 60, s, pys).toFixed(2)} < ${ilman.toFixed(2)} km)`);
+  ok(R.etenema(v, 10, s, pys) === 0, 'purkua lyhyempi aika -> 0 km'); }
 console.log('VIRHEITÄ: ' + virheita); process.exit(virheita ? 1 : 0);
