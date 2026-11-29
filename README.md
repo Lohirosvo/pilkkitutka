@@ -1,0 +1,52 @@
+# Pilkkitutka
+
+Pilkintäsovellus puhelimen selaimeen (PWA, toimii myös ilman kenttää). Meri Kaskinen–Mikkelinsaaret (Åminne,
+Raippaluoto) sekä järvi-ikkunat Lappajärvi, Varpula ja Hirvijärvi. Sivu: https://lohirosvo.github.io/pilkkitutka/
+
+**Ei navigointiin.** Sovellus ei koskaan sano, että jää on turvallinen: oma mittaus ratkaisee.
+
+## Osat
+
+| Tiedosto | Tehtävä |
+|---|---|
+| `index.html` | Käyttöliittymä, tyylit ja sovelluslogiikka (kortit, varoitukset, säännöt, reikäloki, teemat) |
+| `kartta.js` | Kartta: laatat, syvyydet, väylät, purot, heikot jäät, jälki, reiät (`window.PilkkiKartta`) |
+| `tilanne.js` | Aurinko, valo, salmien virtaus, interpolointi (`window.PilkkiTilanne`) |
+| `luotaus.js` | Lowrance-tallenteiden jäsennys ja omat syvyyskäyrät (`window.PilkkiLuotaus`) |
+| `retki.js` | Retken suunnittelu: kuorma, reitti, vaara-alueet (`window.PilkkiRetki`) |
+| `vaarat.js`, `jarvisyvyys.js` | Data: tunnetut vaarapaikat, järvien syvyysruudukot |
+| `sw.js` | Välimuisti: verkko ensin, viimeksi haettu sivu ja data varalla |
+| `hae_pilkki.py` | Hakuajo: jokainen lähde omana vaiheenaan, kaatuva lähde ei kaada muita, vanha data säilyy |
+| `hae_syvyys.py`, `hae_vaylat.py`, `hae_purot.py` | Traficomin syvyyskäyrät, Väyläviraston väylät, MML:n purot (kerran kuussa) |
+| `.github/workflows/pilkkitutka.yml` | Testit, hakuajo neljästi vuorokaudessa ja julkaisu GitHub Pagesiin |
+| `testit/` | Testit (`python testit/aja.py`) |
+
+## Datan kulku
+
+GitHub Actions ajaa `hae_pilkki.py`:n → `data/*.json` (julkista dataa) → GitHub Pages → selain.
+Lähteet: Ilmatieteen laitos, Copernicus Marine (tunnukset vain GitHubin secreteissä), Traficom, Väylävirasto,
+Maanmittauslaitos, SYKE ja heikot jäät T. Lahtonen / hazor.iki.fi (luvalla, laattoina).
+Data haetaan valmiiksi Actionsissa, koska puhelimen selain ei saa lukea monia rajapintoja suoraan (CORS).
+
+**Omat tiedot ovat vain puhelimessa** (selaimen localStorage): mittaukset, reiät, pisteet, jälki, salmet,
+pilkkipaikat, ottipaikat ja Lowrance-tallenteet. Varmuuskopio tallentuu puhelimeen – ei GitHubiin eikä sähköpostiin.
+Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json` (Erä-lehden julkiset paikat) saa olla varastossa.
+
+## Testit ja julkaisu
+
+`python testit/aja.py` ajaa kaikki testit (noin minuutti). Testit eivät käytä verkkoa eivätkä omia tietoja.
+- `testaa_rajapinnat.js`: index.html:n käyttämät moduulien funktiot löytyvät, versio index.html = sw.js,
+  välimuistilistan tiedostot ovat olemassa (huomaa eri versioista ladatut tiedostot)
+- moduulien yksikkötestit (`testaa_*.js`) ja hakuvaiheet valepalvelimilla (`testaa_*vaihe.py`)
+- `testaa_savu_sivu.py`: sivu selaimessa testidatalla (`testit/data__*.json`), kaikki alueet, välilehdet ja teemat
+
+Koodin lataus (push) → testit → haku → julkaisu. Kaatuneet testit = ei julkaisua (punainen ajo).
+Ajastetut haut eivät aja testejä, jotta data pysyy tuoreena; ne julkaisevat varaston koodin sellaisenaan, joten
+punainen ajo korjataan ennen seuraavaa ajastettua ajoa (enintään 6 h).
+
+## Käytännöt
+
+- Versio: `VERSIO` index.html:ssä ja `sw.js`:ssä samat. Muutokset tiedostojen alun kommenteissa (miksi, kenen pyynnöstä).
+- Merkinnät koodissa ja teksteissä: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio.
+- Salasanoja tai avaimia ei kirjoiteta koodiin eikä keskusteluihin.
+- Muutokset tehdään pieninä, testattuina versioina; toimivaa koodia ei siivota erikseen, vaan silloin kun kohtaa muutenkin muutetaan.
