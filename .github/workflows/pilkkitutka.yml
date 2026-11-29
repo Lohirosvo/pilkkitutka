@@ -1,4 +1,7 @@
-# Pilkkitutka – hakuajo ja julkaisu GitHub Pagesiin (v006, 28.11.2026)
+# Pilkkitutka – hakuajo ja julkaisu GitHub Pagesiin (v007, 29.11.2026)
+# v007: koodin latauksissa (push) ja käsiajossa testit (testit/aja.py) ennen julkaisua; kaatuneet testit = ei julkaisua.
+#       Ajastetut datahaut eivät aja testejä eivätkä koskaan pysähdy niihin. Huom: jos latauksen testit kaatuvat, seuraava
+#       ajastettu ajo julkaisee varastossa olevan koodin silti – punainen ajo = korjaa tai palauta ennen sitä (enintään 6 h).
 # Toimenpideversiot samat kuin merilohitutkan toimivassa ajossa 22.11.2026.
 name: Pilkkitutka
 
@@ -21,6 +24,7 @@ on:
       - "hae_*.py"
       - "manifest.json"
       - "*.png"
+      - "testit/**"
       - ".github/workflows/pilkkitutka.yml"
 
 permissions:
@@ -33,7 +37,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  testit:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Asenna Playwright (koneen oma Chrome, muuten Playwrightin Chromium)
+        run: |
+          pip install playwright
+          if ! command -v google-chrome >/dev/null; then python -m playwright install --with-deps chromium; fi
+
+      - name: Aja testit
+        run: python testit/aja.py
+
   kokoa:
+    needs: testit
+    # ajastetussa ajossa testit ohitetaan (skipped) -> kokoa ajetaan; latauksessa vain, jos testit menivät läpi
+    if: ${{ !cancelled() && (needs.testit.result == 'success' || needs.testit.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -79,6 +105,7 @@ jobs:
 
   julkaise:
     needs: kokoa
+    if: ${{ !cancelled() && needs.kokoa.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
