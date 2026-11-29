@@ -1,4 +1,4 @@
-"""Pilkkitutka – kaikki testit (v1, 29.11.2026). Ajo: python testit/aja.py   (GitHub Actions ajaa tämän ennen julkaisua)
+"""Pilkkitutka – kaikki testit (v2, 29.11.2026; v2: karttakuvat ja kartta ilman kenttää). Ajo: python testit/aja.py   (GitHub Actions ajaa tämän ennen julkaisua)
 
 Jokainen testi tulostaa rivit "OK …" / "VIRHE …" ja lopuksi "VIRHEITÄ: n". Testi on läpi, kun n = 0 ja paluuarvo 0.
 Testit eivät käytä verkkoa (apu.esta_verkko) eivätkä omia tietoja: data__*.json on julkista dataa ja keksittyä testidataa.
@@ -10,7 +10,8 @@ TESTIT = [  # (komento, tiedosto) – nopeimmat ensin
     ("node", "testaa_retki.js"),
     ("python", "testaa_syvyysvaihe.py"), ("python", "testaa_vaylavaihe.py"), ("python", "testaa_jarvivaihe.py"),
     ("python", "testaa_jaahavaintovaihe.py"), ("python", "testaa_hazorvaihe.py"), ("python", "testaa_purovaihe.py"),
-    ("python", "testaa_savu_sivu.py"),
+    ("python", "testaa_karttakuvavaihe.py"),
+    ("python", "testaa_savu_sivu.py"), ("python", "testaa_offline_kartta.py"),
 ]
 kaatuneet = []
 for kieli, f in TESTIT:

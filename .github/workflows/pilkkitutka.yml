@@ -1,4 +1,7 @@
-# Pilkkitutka – hakuajo ja julkaisu GitHub Pagesiin (v007, 29.11.2026)
+# Pilkkitutka – hakuajo ja julkaisu GitHub Pagesiin (v008, 29.11.2026)
+# v008: MML:n taustakartta kartaksi ilman kenttää (hae_karttakuvat.py). Avain vain salaisuudessa MML_API_KEY.
+#       Kuvia haetaan vain ajastetuissa ajoissa (enintään 1500/ajo, hitaasti), kuva uudelleen 60 vrk:n välein;
+#       välimuisti säilyy ajosta toiseen (actions/cache). Latausajot julkaisevat vain välimuistin. Vaihe ei koskaan estä julkaisua.
 # v007: koodin latauksissa (push) ja käsiajossa testit (testit/aja.py) ennen julkaisua; kaatuneet testit = ei julkaisua.
 #       Ajastetut datahaut eivät aja testejä eivätkä koskaan pysähdy niihin. Huom: jos latauksen testit kaatuvat, seuraava
 #       ajastettu ajo julkaisee varastossa olevan koodin silti – punainen ajo = korjaa tai palauta ennen sitä (enintään 6 h).
@@ -96,6 +99,29 @@ jobs:
           if [ "$TILASTO" = "true" ]; then LISA="--tilasto"; fi
           python hae_pilkki.py _site/data/pilkki.json --edellinen _site/data/pilkki_ed.json $LISA
           rm -f _site/data/pilkki_ed.json
+
+      - name: Palauta karttakuvien välimuisti
+        uses: actions/cache/restore@v5
+        with:
+          path: kartta_valimuisti
+          key: mml-taustakartta-v1-${{ github.run_id }}
+          restore-keys: mml-taustakartta-v1-
+
+      - name: Karttakuvat (MML, hitaasti)
+        id: kartta
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          MML_API_KEY: ${{ secrets.MML_API_KEY }}
+          KARTTA_MAX: ${{ github.event_name == 'schedule' && '1500' || '0' }}
+        run: python hae_karttakuvat.py kartta_valimuisti _site
+
+      - name: Tallenna karttakuvien välimuisti
+        if: ${{ !cancelled() && steps.kartta.outputs.muuttui == 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: kartta_valimuisti
+          key: mml-taustakartta-v1-${{ github.run_id }}
 
       - uses: actions/configure-pages@v6
 

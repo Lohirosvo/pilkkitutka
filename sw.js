@@ -1,6 +1,9 @@
-// Pilkkitutka – service worker v026
+// Pilkkitutka – service worker v027
 // Verkko ensin, välimuisti varalla: jäällä ilman kenttää näkyy viimeksi haettu sivu ja data.
-const VERSIO = 'pilkkitutka-v026';
+// v027: karttakuvat (kartta/taustakartta/…) omassa välimuistissa KARTTA, välimuisti ensin. Sitä ei tyhjennetä päivityksessä,
+//       koska puhelimeen ladattu kartta (satoja megatavuja) halutaan säilyttää. Poisto: sovelluksen "Kartta ilman kenttää" -kortti.
+const VERSIO = 'pilkkitutka-v027';
+const KARTTA = 'pilkkitutka-kartta-v1';
 const KUORI = ['./', './index.html', './kartta.js', './tilanne.js', './luotaus.js', './retki.js', './vaarat.js', './jarvisyvyys.js'];
 
 self.addEventListener('install', e => {
@@ -10,13 +13,21 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(avaimet =>
-    Promise.all(avaimet.filter(k => k !== VERSIO).map(k => caches.delete(k)))));
+    Promise.all(avaimet.filter(k => k !== VERSIO && k !== KARTTA).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/kartta/taustakartta/')) {
+    if (url.search) return;   // sivun lataus (?lataus=1) tallentaa itse
+    e.respondWith(caches.open(KARTTA).then(c => c.match(e.request, { ignoreVary: true }).then(m => m || fetch(e.request).then(r => {
+      if (r.ok) c.put(e.request, r.clone());   // verkossa katsotut kuvat jäävät myös puhelimeen
+      return r;
+    }).catch(() => new Response('', { status: 504 })))));
+    return;
+  }
   e.respondWith(
     fetch(e.request).then(r => {
       if (r.ok) {
@@ -27,7 +38,8 @@ self.addEventListener('fetch', e => {
       }
       return r;
     }).catch(() =>
-      caches.match(e.request, { ignoreSearch: true }).then(m => m || (
+      // ensin tämän version välimuisti (uusin data), sitten muut (puhelimeen ladatun kartta-alueen syvyys-, väylä- ja purotiedostot)
+      caches.open(VERSIO).then(c => c.match(e.request, { ignoreSearch: true })).then(m => m || caches.match(e.request, { ignoreSearch: true })).then(m => m || (
         url.pathname.endsWith('.json') ? new Response('', { status: 504 }) : caches.match('./index.html'))))
   );
 });
