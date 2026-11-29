@@ -1,1 +1,1 @@
-
+Pilkkitutkan testit. Ajo: python testit/aja.py. Ohje: README.md.
