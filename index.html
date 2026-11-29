@@ -198,6 +198,17 @@
     font: 800 26px/1 system-ui, sans-serif; color: var(--korostus); }
   .karttanapit button.paalla { background: linear-gradient(180deg, var(--kulta1), var(--kulta2)); color: var(--kulta-teksti); }
   .karttatila { position: absolute; left: 8px; top: 8px; right: 70px; font-size: 13px; pointer-events: none; }
+  /* v025 sijainti ja hätänumerot (Hannu 29.11.2026): koordinaatit aina kartalla, puhelin etusivun alimmaksi.
+     Punainen on hätäsoiton merkitysväri kaikissa teemoissa; valkoinen #c62828:lla 5,6:1 [L]. */
+  .karttakoord { position: absolute; left: 6px; bottom: 32px; font-size: 12px; pointer-events: none;   /* ei z-indexiä: paneelit peittävät */
+    background: var(--karttatila); color: var(--karttatila-teksti); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+  .koord { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .soitot { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kortti a.soitto, a.soitto { flex: 1 1 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px;
+    border-radius: 12px; background: #c62828; color: #fff; text-decoration: none; border: 1px solid #7f0000; padding: 4px 8px; line-height: 1.15; }
+  a.soitto small { font-size: 13px; font-weight: 600; }
+  a.soitto b { font-size: 20px; font-weight: 800; letter-spacing: .02em; }
+  a.soitto:active { filter: brightness(1.15); }
   .karttatila span { display: inline-block; background: var(--karttatila); color: var(--karttatila-teksti); border-radius: 8px; padding: 2px 8px; margin: 0 4px 4px 0; }
   .attr { position: absolute; right: 4px; bottom: 2px; font-size: 10px; background: rgba(255, 255, 255, .8); color: #222; padding: 1px 5px; border-radius: 4px; }
   .karttapaneeli { position: absolute; left: 0; right: 0; bottom: 0; max-height: 78%; overflow: auto; background: var(--tausta);
@@ -291,6 +302,7 @@
     <div class="kortti" id="k-valo"></div>
     <div class="kortti" id="k-vesilampo"></div>
     <div class="kortti" id="k-saannot"></div>
+    <div class="kortti" id="k-hata"></div>
   </section>
   <section id="ruutu-jaaturva" hidden>
     <div class="kortti" id="k-paikka"></div>
@@ -317,6 +329,7 @@
         <button id="k-kerrosnappi" aria-label="Kerrokset" hidden>≡</button>
       </div>
       <div class="karttatila" id="karttatila"></div>
+      <div class="karttakoord" id="karttakoord"></div>
       <div class="attr" id="karttaattr">© OpenStreetMap-tekijät · syvyys Traficom · väylät Väylävirasto · jää, virta Copernicus · heikot jäät T. Lahtonen (hazor.iki.fi) · ei navigointiin</div>
       <div class="karttapaneeli" id="karttapaneeli" hidden></div>
       <div class="salmityokalu" id="salmityokalu" hidden></div>
@@ -365,11 +378,12 @@
 'use strict';
 /* Pilkkitutka v006 (24.11.2026) – järvi-ikkunat (Lappajärvi, Varpula, Hirvijärvi), kokonäyttö.
    v005 (23.11.2026) – tilannekuva, jääturva, kartta (salmet, väylät, pohjan lämpö, virtaviivat), reikäloki.
+   v025 (29.11.2026) – sijainti (asteet ja desimaaliminuutit) etusivun hätäkortissa ja aina kartalla; meripelastus 0294 1000 ja 112.
    v024 (28.11.2026) – purot (MML INSPIRE-vesistöt): viimeiset 400 m ennen rantaa ja suu, meri ja järvet, kerros Purot.
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v024';
+const VERSIO = 'v025';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -1492,14 +1506,14 @@ function uusiSijainti(pos) {
     if (r.lisatty || r.poistettu) { JALKI = r.jalki; jalkiMuuttui = true; tallennaJalki(false); paivitaPysahdykset(); }
   }
   if (KARTTA) { KARTTA.gps = GPS; if (KARTTA.seuraa) KARTTA.keskita(GPS.lat, GPS.lon); else KARTTA.piirra(); }
-  paivitaJalkiTila();
+  paivitaJalkiTila(); paivitaKoordinaatit();
   const ak = aktiivinenReika();
   if ((ak ? ak.id : null) !== (KARTTA ? KARTTA.aktiivinenId : uusiSijainti.edAk)) { uusiSijainti.edAk = ak ? ak.id : null; korttiReika(); }
 }
 function gpsSeuranta() {
-  const tarvitaan = ASET.jalkiPaalla || NAKYVA === 'kartta';
+  const tarvitaan = ASET.jalkiPaalla || NAKYVA === 'kartta' || NAKYVA === 'tilanne';   // v025: sijainti etusivun hätäkortissa
   if (tarvitaan && watchId === null && 'geolocation' in navigator) {
-    watchId = navigator.geolocation.watchPosition(uusiSijainti, err => { KARTTA_GPS_VIRHE = 'GPS: ' + err.message; paivitaJalkiTila(); },
+    watchId = navigator.geolocation.watchPosition(uusiSijainti, err => { KARTTA_GPS_VIRHE = 'GPS: ' + err.message; paivitaJalkiTila(); paivitaKoordinaatit(); },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 60000 });
   } else if (!tarvitaan && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
 }
@@ -2300,8 +2314,44 @@ function korttiVesilampo(c) {
   else if (!lv) h += '<p class="hiljainen">Ei lämpötietoa.</p>';
   el.innerHTML = h;
 }
+// ---- sijainti ja hätänumerot (v025, Hannu 29.11.2026: "Lisätään koordinaatit pienellä ja puhelin numero etusivun alimmaksi.
+// Koordinaatit myös karttanäyttöön aina."). Numerot [T 29.11.2026]: meripelastuksen hälytysnumero 0294 1000 (Rajavartiolaitos,
+// merialueella ensisijainen), yleinen hätänumero 112; järvillä 112 (suomi.fi, Fintraffic Master's Guide, luotsikoulu.fi).
+// Muoto asteet ja desimaaliminuutit WGS84 kuten 112 Suomi -sovelluksessa; kolme desimaalia ≈ 2 m [L].
+function koordTeksti(lat, lon) {
+  const osa = (v, pos, neg, n) => {
+    const a = Math.abs(v); let d = Math.floor(a), m = Math.round((a - d) * 60 * 1000) / 1000;
+    if (m >= 60) { d += 1; m = 0; }
+    return `${v < 0 ? neg : pos} ${String(d).padStart(n, '0')}°${m.toFixed(3).padStart(6, '0').replace('.', ',')}′`;
+  };
+  return osa(lat, 'N', 'S', 2) + ' ' + osa(lon, 'E', 'W', 2);
+}
+function sijaintiTeksti() {
+  if (!GPS) return { koord: null, lisa: KARTTA_GPS_VIRHE ? KARTTA_GPS_VIRHE : 'odotetaan GPS:ää…' };
+  const ika = (Date.now() - GPS.t) / 1000;
+  const lisa = `±${fi(Math.round(GPS.tarkkuus))} m` + (ika > 60 ? ` · ${ika < 3600 ? fi(Math.round(ika / 60)) + ' min' : fi(ika / 3600, 1) + ' h'} vanha` : '');
+  return { koord: koordTeksti(GPS.lat, GPS.lon), lisa };
+}
+function paivitaKoordinaatit() {
+  const S = sijaintiTeksti();
+  const k = $('karttakoord');
+  if (k) k.innerHTML = S.koord ? `<span class="koord">${S.koord}</span> ${esc(S.lisa)}` : esc('Sijainti: ' + S.lisa);
+  const h = $('hata-koord');
+  if (h) h.innerHTML = S.koord ? `<b class="koord">${S.koord}</b> <span class="hiljainen koord">${esc(S.lisa)}</span>` : `<span class="hiljainen">${esc(S.lisa)}</span>`;
+}
+function korttiHata() {
+  const el = $('k-hata'); if (!el) return;
+  const meri = !onJarvi();
+  el.innerHTML = `<h2>Hätätilanne</h2>
+    <p class="pieni" style="margin:0 0 8px">Sijaintisi (WGS84): <span id="hata-koord"></span></p>
+    <div class="soitot">${meri ? '<a class="soitto" href="tel:+3582941000"><small>Meripelastus</small><b>0294 1000</b></a>' : ''}<a class="soitto" href="tel:112"><small>Hätänumero</small><b>112</b></a></div>
+    <p class="pieni hiljainen" style="margin:6px 0 0">${meri ? 'Merellä ensisijainen on meripelastuksen 0294 1000, myös 112 toimii.' : 'Järvellä hätänumero on 112.'}
+      Tästä soitettaessa sijainti ei välity automaattisesti – lue koordinaatit. 112 Suomi -sovellus välittää sijainnin.</p>`;
+  paivitaKoordinaatit();
+}
+setInterval(() => { if (document.visibilityState === 'visible' && GPS) paivitaKoordinaatit(); }, 15000);   // iän päivitys
 function piirraTilanne(c) {
-  for (const k of [korttiBriiffi, korttiAikajana, korttiRetki, korttiValo, korttiVirta, korttiVesilampo, korttiSaannot]) {
+  for (const k of [korttiBriiffi, korttiAikajana, korttiRetki, korttiValo, korttiVirta, korttiVesilampo, korttiSaannot, korttiHata]) {
     try { k(c); } catch (e) { console.error(k.name, e); }
   }
 }
