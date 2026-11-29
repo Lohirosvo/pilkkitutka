@@ -2,7 +2,8 @@
 # v008: MML:n taustakartta kartaksi ilman kenttää (hae_karttakuvat.py). Avain vain salaisuudessa MML_API_KEY.
 #       Kuvia haetaan ajastetuissa ja käsin käynnistetyissä ajoissa (enintään 1500/ajo, hitaasti), kuva uudelleen 60 vrk:n välein;
 #       välimuisti säilyy ajosta toiseen (actions/cache). Koodin latausajot (push) julkaisevat vain välimuistin. Vaihe ei koskaan estä julkaisua.
-#       Käsiajo kuviin Hannun pyynnöstä 29.11.2026 ("Eikö voi jo nyt ladata?").
+#       Käsiajo kuviin Hannun pyynnöstä 29.11.2026 ("Eikö voi jo nyt ladata?"). Käsiajon valinta kartta_pitka: enintään 5 h,
+#       1,1 s väli (Hannu: "olisiko 1.5-2 s ok"). Huom: pitkän ajon aikana ajastettu datahaku odottaa jonossa sen loppuun.
 # v007: koodin latauksissa (push) ja käsiajossa testit (testit/aja.py) ennen julkaisua; kaatuneet testit = ei julkaisua.
 #       Ajastetut datahaut eivät aja testejä eivätkä koskaan pysähdy niihin. Huom: jos latauksen testit kaatuvat, seuraava
 #       ajastettu ajo julkaisee varastossa olevan koodin silti – punainen ajo = korjaa tai palauta ennen sitä (enintään 6 h).
@@ -16,6 +17,10 @@ on:
     inputs:
       tilasto:
         description: "Laske mareografien talvitilasto leirin vedenkorkeusvahtiin (kestää 10–20 min)"
+        type: boolean
+        default: false
+      kartta_pitka:
+        description: "Karttakuvat pitkänä hakuna: enintään 5 h, 1,1 s väli (noin 11 000 kuvaa). Muuten 15 min."
         type: boolean
         default: false
   push:
@@ -65,7 +70,7 @@ jobs:
     # ajastetussa ajossa testit ohitetaan (skipped) -> kokoa ajetaan; latauksessa vain, jos testit menivät läpi
     if: ${{ !cancelled() && (needs.testit.result == 'success' || needs.testit.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 345   # pitkä karttakuvahaku enintään 300 min; muuten n. 20 min
     steps:
       - uses: actions/checkout@v6
 
@@ -74,6 +79,7 @@ jobs:
           python-version: "3.12"
 
       - name: Asenna Copernicus-työkalu
+        timeout-minutes: 10
         run: pip install copernicusmarine
 
       - name: Kokoa sivusto ja ota edellinen data talteen
@@ -91,6 +97,7 @@ jobs:
             -o _site/data/vesi.json || echo "Ei aiempaa vesi.json:ia"
 
       - name: Hae data
+        timeout-minutes: 40   # v008: työn raja nostettiin pitkää karttahakua varten; datahaun entinen 45 min katto säilyy
         env:
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
@@ -111,14 +118,17 @@ jobs:
       - name: Karttakuvat (MML, hitaasti)
         id: kartta
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 315   # skripti pysähtyy itse 15 min (tai pitkä haku 300 min) kohdalla
         env:
           MML_API_KEY: ${{ secrets.MML_API_KEY }}
-          KARTTA_MAX: ${{ github.event_name != 'push' && '1500' || '0' }}
+          KARTTA_MAX: ${{ github.event_name == 'push' && '0' || (inputs.kartta_pitka && '20000' || '1500') }}
+          KARTTA_AIKA_MIN: ${{ inputs.kartta_pitka && '300' || '15' }}
+          KARTTA_VALI: ${{ inputs.kartta_pitka && '1.1' || '0.4' }}
         run: python hae_karttakuvat.py kartta_valimuisti _site
 
       - name: Tallenna karttakuvien välimuisti
-        if: ${{ !cancelled() && steps.kartta.outputs.muuttui == 'true' }}
+        # myös jos vaihe kaatui tai katkesi: välitallennettu hakemisto ja kuvat talteen
+        if: ${{ !cancelled() && (steps.kartta.outputs.muuttui == 'true' || steps.kartta.outcome == 'failure') }}
         uses: actions/cache/save@v5
         with:
           path: kartta_valimuisti
