@@ -361,6 +361,7 @@
       </details>
       <button class="nappi toissijainen" id="jalki-poista" style="margin-top:8px">Poista jälki</button>
     </div>
+    <div class="kortti" id="k-offline"></div>
   </section>
   <section id="ruutu-raportit" hidden>
     <div class="kortti" id="k-reiat"></div>
@@ -384,7 +385,7 @@
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v026';
+const VERSIO = 'v027';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -437,6 +438,7 @@ ASET.paikat = ASET.paikat || {}; ASET.nakymat = ASET.nakymat || {};
 if (!ASET.nakymat.meri && ASET.kartta) ASET.nakymat.meri = ASET.kartta;   // v005:n tallennettu näkymä
 let MITTAUKSET = lueLS('pilkki_mittaukset', []);
 let DATA = null, DATA_LAHDE = '', SIJ = null, GPS_VIRHE = '';
+let KJ = null, KLATAUS = null, KLADATTU = null, KTILA = null, KVIESTI = '';   // kartta ilman kenttää (v027)
 
 // --- muotoilu
 const fi = (x, d = 0) => (x == null || !isFinite(x)) ? '–' : x.toFixed(d).replace('.', ',').replace('-', '−');
@@ -1176,6 +1178,7 @@ function korttiLahteet(c) {
   if (DATA.jaa_malli && DATA.jaa_malli.dataset) h += `<p class="hiljainen">Jäämalli: ${esc(DATA.jaa_malli.dataset)}</p>`;
   const PA = Array.isArray(DATA.purot_alueet) ? DATA.purot_alueet.filter(a => a && a.polku) : [];
   if (PA.length) h += `<p class="hiljainen">Purot: ${PA.map(a => `${esc(a.otsikko || a.nimi)} ${a.suita != null ? fi(a.suita) + ' suuta' : ''}${a.tila === 'vanha' ? ' (edellinen haku)' : ''}`).join(' · ')}. Purosta näytetään viimeiset 400 m ennen rantaa; kaikki rannat (meri, järvet, lammet, leveät joet).</p>`;
+  if (KJ && KJ.nimeaminen) h += `<p class="hiljainen">Taustakartta: ${esc(KJ.nimeaminen)}, <a href="${esc(KJ.lisenssi_url || '')}" target="_blank" rel="noopener">CC BY 4.0</a>. Muualla ja tarkemmin lähennettäessä © OpenStreetMap-tekijät.</p>`;
   const L = VAARAT.lahteet || {};
   h += `<p><b>Vaarallisten jäiden tiedot</b></p>
     <p class="hiljainen">${L.hazor ? `<a href="${HAZOR_URL}" target="_blank" rel="noopener">${esc(L.hazor.nimi)}</a>. Kiitos Tommi Lahtoselle. ${esc(L.hazor.huom)}<br>` : ''}
@@ -1675,7 +1678,7 @@ function avaaKartta() {
     KARTTA = new PK.Kartta($('kartta'), alku);
     KARTTA.jalki = JALKI; KARTTA.pisteet = PISTEET; KARTTA.reiat = REIAT; KARTTA.leiri = ASET.leiri; KARTTA.gps = GPS;
     KARTTA.vaarat = (window.PILKKI_VAARAT && window.PILKKI_VAARAT.alueet) || [];
-    KARTTA.onMuutos = () => { lataaSyvyydet(); lataaVaylat(); lataaPurot(); paivitaKarttaTila(); tallennaNakyma(); };
+    KARTTA.onMuutos = () => { lataaSyvyydet(); lataaVaylat(); lataaPurot(); paivitaKarttaTila(); tallennaNakyma(); paivitaAttr(); };
     KARTTA.onTap = (os, lat, lon) => {
       if (SALMI_PIIRTO) return salmiNapautus(lat, lon);
       if (OTTI_PIIRTO) return ottiNapautus(lat, lon);
@@ -1697,8 +1700,11 @@ function avaaKartta() {
       paivitaKarttaTila();
     };
     window.addEventListener('resize', () => { if (KARTTA) KARTTA.koko(); });
+    window.addEventListener('online', () => { if (KARTTA) KARTTA.nollaaLaattavirheet(); });
     paivitaPysahdykset();
+    asetaOmatKuvat();
   }
+  laskeLadatut();
   KARTTA.leiri = ASET.leiri; KARTTA.reiat = REIAT;
   sidoKerrokset(); korttiKerrokset();
   if (ASET.kerrokset.virta || ASET.kerrokset.pohja) lataaVesi();
@@ -2647,6 +2653,146 @@ function lataaVaylat() {
   }
   paivitaKarttaTila();
 }
+// ---- kartta ilman kenttää (v027, Hannu 29.11.2026: "Kartta ilman kenttää", vaihtoehto 2; "päivitetään vain kahden kuukauden välein")
+// Hakuajo hakee Maanmittauslaitoksen taustakartan kuvat hitaasti (avain vain GitHubin salaisuutena) ja julkaisee ne tälle sivulle.
+// Puhelin lataa kuvat sivulta, ei MML:ltä. Ladatut kuvat sekä alueen syvyys-, väylä- ja purotiedostot ovat välimuistissa
+// KARTTA_VM, jota sovelluspäivitys ei tyhjennä (sw.js). Heikkojen jäiden kuvat (hazor) eivät tallennu puhelimeen.
+const KARTTA_VM = 'pilkkitutka-kartta-v1';
+KJ = lueLS('pilkki_kartta', null);
+const kLadatut = () => lueLS('pilkki_kartta_ladattu', {}) || {};
+const pvmFi = p => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(p || ''); return m ? `${+m[3]}.${+m[2]}.${m[1]}` : ''; };
+async function lataaKarttaJson() {
+  try {
+    const r = await fetch('data/kartta.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j && Array.isArray(j.alueet) && j.polku) { KJ = j; kirjoitaLS('pilkki_kartta', j); }
+  } catch (e) { /* ilman verkkoa: puhelimeen tallennettu kuvaus */ }
+  asetaOmatKuvat(); korttiOffline();
+}
+function kuvaUrl(z, x, y) { return new URL(KJ.polku.replace('{z}', z).replace('{x}', x).replace('{y}', y), location.href).href; }
+const kAlue = nimi => KJ && KJ.alueet.find(a => a.nimi === nimi);
+const kRajat = a => PK.laattaRajat(a.alue, a.zmin, a.zmax);
+const kSisalla = (r, z, x, y) => r[z] && x >= r[z][0] && x <= r[z][1] && y >= r[z][2] && y <= r[z][3];
+const kLeikkaa = (a, b) => !(a.lat_max < b.lat_min || a.lat_min > b.lat_max || a.lon_max < b.lon_min || a.lon_min > b.lon_max);
+function asetaOmatKuvat() {
+  if (!KARTTA || !KJ || !KJ.polku) return;
+  const alueet = KJ.alueet.filter(a => a.valmiina > 0).map(a => Object.assign({}, a, { rajat: kRajat(a) }));
+  KARTTA.omat = alueet.length ? { polku: KJ.polku, alueet } : null;
+  KARTTA.omatLaatat.clear(); KARTTA.piirra(); paivitaAttr();
+}
+/** Laskee välimuistista, montako kuvaa kustakin alueesta on puhelimessa. */
+async function laskeLadatut() {
+  if (!KJ || !('caches' in window)) return;
+  try {
+    const avaimet = await (await caches.open(KARTTA_VM)).keys();
+    const etu = new URL(KJ.polku.split('{z}')[0], location.href).pathname, n = {};
+    const R = KJ.alueet.map(a => [a.nimi, kRajat(a)]);
+    for (const q of avaimet) {
+      const p = new URL(q.url).pathname; if (!p.startsWith(etu)) continue;
+      const m = p.slice(etu.length).match(/^(\d+)\/(\d+)\/(\d+)\.png$/); if (!m) continue;
+      for (const [nimi, r] of R) if (kSisalla(r, +m[1], +m[2], +m[3])) n[nimi] = (n[nimi] || 0) + 1;
+    }
+    KLADATTU = n;
+  } catch (e) { KLADATTU = null; }
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const e = await navigator.storage.estimate();
+      KTILA = { kaytto: e.usage, pysyva: navigator.storage.persisted ? await navigator.storage.persisted() : null };
+    }
+  } catch (e) { /* ei tietoa */ }
+  korttiOffline();
+}
+async function lataaKarttaAlue(nimi, uudelleen) {
+  const a = kAlue(nimi); if (KLATAUS || !a) return;
+  if (!('caches' in window)) { alert('Tämä selain ei pysty tallentamaan karttaa puhelimeen.'); return; }
+  if (navigator.onLine === false) { alert('Lataus tarvitsee verkon. Lataa kotona tai rannalla, missä kenttä toimii.'); return; }
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) { /* ei pakollinen */ }
+  const lista = PK.laatatAlueelle(a.alue, a.zmin, a.zmax), c = await caches.open(KARTTA_VM);
+  const L = KLATAUS = { nimi, tehty: 0, yht: lista.length, uusia: 0, ei: 0, virhe: 0, seis: false, syy: '' };
+  KVIESTI = ''; korttiOffline();
+  let i = 0, piirretty = 0, perakkain = 0;
+  const tyo = async () => {
+    while (!L.seis && i < lista.length) {
+      const url = kuvaUrl(...lista[i++]);
+      try {
+        if (uudelleen || !(await c.match(url, { ignoreVary: true }))) {
+          // ?lataus: service worker ei käsittele tätä pyyntöä, vaan sivu tallentaa vastauksen itse
+          const r = await fetch(url + '?lataus=1', { cache: uudelleen ? 'no-cache' : 'default' });
+          if (r.ok) { await c.put(url, r); L.uusia++; perakkain = 0; }
+          else if (r.status === 404) { L.ei++; perakkain = 0; }
+          else { L.virhe++; perakkain++; }
+        }
+      } catch (e) {
+        L.virhe++; perakkain++;
+        if (e && e.name === 'QuotaExceededError') { L.seis = true; L.syy = 'puhelimen tallennustila loppui'; }
+      }
+      if (perakkain >= 10 && !L.seis) { L.seis = true; L.syy = 'verkko katkesi'; }
+      L.tehty++;
+      if (Date.now() - piirretty > 500) { piirretty = Date.now(); korttiOffline(); }
+    }
+  };
+  await Promise.all([tyo(), tyo(), tyo(), tyo()]);
+  if (!L.seis) {   // alueen syvyyskäyrät, väylät ja purot mukaan (verkossa sovellus hakee silti uusimmat)
+    const D = DATA || {};
+    for (const s of [].concat(D.syvyys_alueet || [], D.vaylat_alueet || [], D.purot_alueet || [])) {
+      if (!s || !s.polku || !s.alue || !kLeikkaa(s.alue, a.alue)) continue;
+      try { const r = await fetch(s.polku, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(s.polku, location.href).href, r); } catch (e) { /* seuraavalla kerralla */ }
+    }
+    const rek = kLadatut(); rek[nimi] = { pvm: new Date().toISOString().slice(0, 10), aineisto: KJ.aineisto_kk || null }; kirjoitaLS('pilkki_kartta_ladattu', rek);
+  }
+  KVIESTI = L.seis ? `Lataus keskeytyi (${L.syy || 'keskeytetty'}). ${fi(L.tehty)} / ${fi(L.yht)} käyty – Lataa jatkaa siitä.`
+    : `${a.otsikko || a.nimi}: valmis. Uusia kuvia ${fi(L.uusia)}${L.ei ? `, ${fi(L.ei)} kohdasta ei ole kuvaa` : ''}${L.virhe ? `, ${fi(L.virhe)} epäonnistui (Lataa uudelleen täydentää)` : ''}.`;
+  KLATAUS = null;
+  if (KARTTA) KARTTA.nollaaLaattavirheet();
+  await laskeLadatut();
+}
+async function poistaKarttaAlue(nimi) {
+  const a = kAlue(nimi); if (KLATAUS || !a || !('caches' in window)) return;
+  if (!confirm(`Poistetaanko ${a.otsikko || a.nimi} -kartta puhelimesta? Verkossa kartta näkyy edelleen.`)) return;
+  const rek = kLadatut();
+  const muut = KJ.alueet.filter(x => x.nimi !== nimi && rek[x.nimi]).map(kRajat);   // päällekkäiset kuvat jäävät toiselle alueelle
+  const c = await caches.open(KARTTA_VM), lista = PK.laatatAlueelle(a.alue, a.zmin, a.zmax).filter(([z, x, y]) => !muut.some(r => kSisalla(r, z, x, y)));
+  for (let i = 0; i < lista.length; i += 200) await Promise.all(lista.slice(i, i + 200).map(t => c.delete(kuvaUrl(...t), { ignoreVary: true })));
+  delete rek[nimi]; kirjoitaLS('pilkki_kartta_ladattu', rek);
+  KVIESTI = `${a.otsikko || a.nimi}: kartta poistettu puhelimesta.`;
+  await laskeLadatut();
+}
+function korttiOffline() {
+  const el = $('k-offline'); if (!el) return;
+  let h = '<h2>Kartta ilman kenttää</h2>';
+  const valmiit = KJ ? KJ.alueet.filter(a => a.valmiina > 0) : [];
+  if (!valmiit.length) {
+    el.innerHTML = h + `<p class="pieni hiljainen">Maanmittauslaitoksen karttakuvia ei ole vielä haettu sivulle. Haku alkaa, kun MML-avain on lisätty GitHubiin, ja vie noin kaksi vuorokautta (1 500 kuvaa kuuden tunnin välein).</p>`;
+    return;
+  }
+  const rek = kLadatut(), Mt = kt => fi(Math.max(1, Math.round(kt / 1024)));
+  if (KJ.kesken > 0) h += `<p class="pieni hiljainen">Sivulla vielä kesken ${fi(KJ.kesken)} kuvaa – haetaan hitaasti, 1 500 kuvaa kuuden tunnin välein.</p>`;
+  for (const a of KJ.alueet) {
+    const saatavilla = a.tiilia - a.ei_kuvaa, puh = KLADATTU ? (KLADATTU[a.nimi] || 0) : null;
+    const arvio = a.valmiina ? a.kt / a.valmiina * saatavilla : 0, L = KLATAUS && KLATAUS.nimi === a.nimi ? KLATAUS : null;
+    const r = rek[a.nimi], vanha = r && r.pvm && (Date.now() - Date.parse(r.pvm)) / 864e5 > (KJ.paivitys_vrk || 60);
+    h += `<div style="margin:8px 0"><b>${esc(a.otsikko || a.nimi)}</b>
+      <span class="pieni hiljainen">· tarkin taso ${a.zmax} · ≈ ${Mt(arvio)} Mt</span><br>
+      <span class="pieni">Puhelimessa ${puh == null ? '…' : fi(puh)} / ${fi(saatavilla)} kuvaa${r ? ` · ladattu ${esc(pvmFi(r.pvm))}` : ''}${a.valmiina < saatavilla ? ` · sivulla ${fi(a.valmiina)}` : ''}</span>`;
+    if (L) h += `<div class="pieni">Ladataan ${fi(L.tehty)} / ${fi(L.yht)}… <progress max="${L.yht}" value="${L.tehty}" style="width:100%"></progress></div>
+      <button class="nappi toissijainen" data-kseis="1">Keskeytä</button>`;
+    else h += `<div class="rivi"><button class="nappi" data-klataa="${a.nimi}" ${KLATAUS || !a.valmiina ? 'disabled' : ''}>${puh && puh >= a.valmiina ? 'Tarkista' : puh ? 'Jatka latausta' : 'Lataa puhelimeen'}</button>
+      ${vanha ? `<button class="nappi toissijainen" data-kpaivita="${a.nimi}" ${KLATAUS ? 'disabled' : ''}>Päivitä</button>` : ''}
+      ${puh ? `<button class="nappi toissijainen" data-kpoista="${a.nimi}" ${KLATAUS ? 'disabled' : ''}>Poista</button>` : ''}</div>`;
+    h += '</div>';
+  }
+  if (KVIESTI) h += `<p class="pieni"><b>${esc(KVIESTI)}</b></p>`;
+  if (KTILA && KTILA.kaytto != null) h += `<p class="pieni hiljainen">Sovelluksen tallennustila puhelimessa: ${fi(Math.round(KTILA.kaytto / 1048576))} Mt.${KTILA.pysyva === false ? ' Selain voi poistaa tallennetut kuvat, jos puhelimen tila käy vähiin – asenna Pilkkitutka aloitusnäyttöön, niin tallennus on pysyvämpi.' : ''}</p>`;
+  h += `<p class="pieni hiljainen">Lataa kotona wifissä. Mukaan tulevat alueen syvyyskäyrät, väylät ja purot. Heikkojen jäiden kartta (hazor) ei toimi ilman verkkoa.
+    Meri tarkimmillaan tasolla 14 (n. 4 m/pikseli), järvet 15; lähempänä kuvaa suurennetaan, ja verkossa sen päälle tulee OpenStreetMap.
+    ${KJ.nimeaminen ? esc(KJ.nimeaminen) + ' (CC BY 4.0).' : ''}</p>`;
+  el.innerHTML = h;
+  el.querySelectorAll('[data-klataa]').forEach(b => b.onclick = () => lataaKarttaAlue(b.dataset.klataa, false));
+  el.querySelectorAll('[data-kpaivita]').forEach(b => b.onclick = () => lataaKarttaAlue(b.dataset.kpaivita, true));
+  el.querySelectorAll('[data-kpoista]').forEach(b => b.onclick = () => poistaKarttaAlue(b.dataset.kpoista));
+  el.querySelectorAll('[data-kseis]').forEach(b => b.onclick = () => { if (KLATAUS) { KLATAUS.seis = true; KLATAUS.syy = 'keskeytit'; } });
+}
 // ---- purot (v024, Hannu 28.11.2026 "Haetaan purot sekä meri että järvi. Ei erillisiä varoituksia puro varoittaa itsestään.")
 const PURO_TILA = new Map();
 function puroPituus() { const P = KARTTA && KARTTA.purot.find(x => x.pituus_m); return P ? P.pituus_m : 400; }
@@ -2667,9 +2813,11 @@ function lataaPurot() {
 }
 function paivitaAttr() {
   const jarvi = onJarvi();
+  const oma = KARTTA && KARTTA.omat && KARTTA._omaAlue();
+  const pohja = oma ? `${(KJ && KJ.nimeaminen) || '© Maanmittauslaitos, taustakarttasarja'} (CC BY 4.0) · © OpenStreetMap-tekijät` : '© OpenStreetMap-tekijät';
   const attr = $('karttaattr'); if (attr) attr.textContent = jarvi
-    ? '© OpenStreetMap-tekijät · syvyys ' + (alue().syvyys === 'lappajarvi' ? '© Maanmittauslaitos' : alue().syvyys ? 'oma C-MAP-luotaus' : '–') + ' · vedenkorkeus SYKE · heikot jäät T. Lahtonen (hazor.iki.fi)' + (ASET.kerrokset.purot !== false ? ' · purot © MML' : '') + ' · ei navigointiin'
-    : '© OpenStreetMap-tekijät · syvyys Traficom · väylät Väylävirasto · jää, virta Copernicus · heikot jäät T. Lahtonen (hazor.iki.fi)' + (ASET.kerrokset.purot !== false ? ' · purot © MML' : '') + ' · ei navigointiin';
+    ? pohja + ' · syvyys ' + (alue().syvyys === 'lappajarvi' ? '© Maanmittauslaitos' : alue().syvyys ? 'oma C-MAP-luotaus' : '–') + ' · vedenkorkeus SYKE · heikot jäät T. Lahtonen (hazor.iki.fi)' + (ASET.kerrokset.purot !== false ? ' · purot © MML' : '') + ' · ei navigointiin'
+    : pohja + ' · syvyys Traficom · väylät Väylävirasto · jää, virta Copernicus · heikot jäät T. Lahtonen (hazor.iki.fi)' + (ASET.kerrokset.purot !== false ? ' · purot © MML' : '') + ' · ei navigointiin';
 }
 function korttiKerrokset() {
   const el = $('k-kerrokset'); if (!el) return;
@@ -3447,6 +3595,7 @@ korttiAlue();
 (async function kaynnista() {
   asetaPaikka();
   await lataaData();
+  lataaKarttaJson();
   if (ASET.paikka !== 'gps') asetaPaikka();
   piirra();
   lataaVesi();
@@ -3454,7 +3603,7 @@ korttiAlue();
   gpsSeuranta(); nayttoLukko(); paivitaJalkiTila();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
     navigator.serviceWorker.register('sw.js').catch(() => {});
-  setInterval(async () => { if (document.visibilityState === 'visible') { await lataaData(); piirra(); lataaSyvyydet(); lataaVaylat(); lataaPurot(); lataaVesi(); paivitaLpaikat(); } }, 30 * 60e3);
+  setInterval(async () => { if (document.visibilityState === 'visible') { await lataaData(); piirra(); lataaSyvyydet(); lataaVaylat(); lataaPurot(); lataaVesi(); paivitaLpaikat(); lataaKarttaJson(); } }, 30 * 60e3);
   setInterval(() => { if (document.visibilityState === 'visible' && NAKYVA === 'tilanne' && !PUHE_KAYNNISSA && !document.activeElement.matches('input, select')) piirraTilanne(konteksti()); }, 5 * 60e3);
   setInterval(() => { if (KARTTA && NAKYVA === 'kartta') { KARTTA.piirra(); korttiReika(); } }, 60e3);   // haalistuminen ja reiän aika
 })();

@@ -1,4 +1,7 @@
-/* Pilkkitutka – kartta.js v012 (28.11.2026)
+/* Pilkkitutka – kartta.js v013 (29.11.2026)
+ * v013 (Hannu 29.11.: "Kartta ilman kenttää", vaihtoehto 2): oma taustakartta MML:n kuvista sivulta (hae_karttakuvat.py).
+ *      Alueen sisällä MML-kuvat (meri z8–14, järvet z8–15, tarkemmalla zoomilla venytetään), muualla ja puuttuvissa kuvissa OSM.
+ *      laatatAlueelle on sama kaava kuin Pythonissa: puhelimeen ladattava kuvajoukko = palvelimen kuvajoukko.
  * v012 (Hannu 28.11.: "Haetaan purot sekä meri että järvi. Ei erillisiä varoituksia puro varoittaa itsestään."):
  *      purot (MML INSPIRE-vesistöt, hae_purot.py): viimeiset 400 m ennen rantaa tummanturkoosina, suu pisteenä.
  *      Turkoosi valittu, koska siniset ovat syvyyksiä ja ränniä, vaaleansininen heikkoa virtaa.
@@ -28,6 +31,27 @@
 
   // ------------------------------------------------------------ projektio (Web Mercator, yksikköneliö)
   const TILE = 256;
+  /** Laatta (x, y) zoomilla z: OSM-kaava; sama kuin hae_karttakuvat.laatta (rajattu 0..2^z−1). */
+  function laattaXY(lat, lon, z) {
+    const n = Math.pow(2, z), r = lat * Math.PI / 180;
+    const x = Math.floor((lon + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n);
+    return [Math.max(0, Math.min(n - 1, x)), Math.max(0, Math.min(n - 1, y))];
+  }
+  /** Alueen { lat_min, lat_max, lon_min, lon_max } kaikki laatat [z, x, y] zoomeilla zmin..zmax. */
+  function laatatAlueelle(a, zmin, zmax) {
+    const out = [];
+    for (let z = zmin; z <= zmax; z++) {
+      const [x0, y1] = laattaXY(a.lat_min, a.lon_min, z), [x1, y0] = laattaXY(a.lat_max, a.lon_max, z);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push([z, x, y]);
+    }
+    return out;
+  }
+  /** Laattojen rajat zoomeittain: { z: [x0, x1, y0, y1] }. */
+  function laattaRajat(a, zmin, zmax) {
+    const r = {};
+    for (let z = zmin; z <= zmax; z++) { const [x0, y1] = laattaXY(a.lat_min, a.lon_min, z), [x1, y0] = laattaXY(a.lat_max, a.lon_max, z); r[z] = [x0, x1, y0, y1]; }
+    return r;
+  }
   const HAZOR_JUURI = 'https://hazor.iki.fi/ice/';   // [T] vaara.js: JUURI + "heikot-jaat/{z}/{x}/{y}.png", api/heikko-jaa vastasi 28.11.
   const HAZOR_TASOT = ['heikot-jaat', 'vaylarannit'];
   const mx = lon => (lon + 180) / 360;
@@ -418,6 +442,8 @@
       this.jaaMalli = null; this.vesi = null; this.saa = null;
       this.vaylat = [];            // puraVaylat-tulokset osa-alueittain
       this.purot = [];             // puraPurot-tulokset alueittain (v012)
+      this.omat = null;            // v013: { polku, alueet: [{ alue, zmin, zmax, rajat }] } – oma taustakartta (MML)
+      this.omatLaatat = new Map();
       this.salmet = []; this.salmiVirtaFn = null; this.salmiLuonnos = null; this.vainNapautus = false;
       this.vaarat = [];            // vaarat.js: { id, nimi, reuna: [[lat, lon], ...], keski }
       this.jarvet = [];            // puraJarvi-tulokset
@@ -560,17 +586,63 @@
       }
       g.restore();
     }
-    _tausta() {
-      const g = this.g, zt = Math.max(3, Math.min(18, Math.round(this.z)));
-      const s = Math.pow(2, this.z - zt), koko = TILE * s;
+    /** Oma alue, jonka sisällä näkymän keskipiste on (ensimmäinen osuma) tai null. */
+    _omaAlue() {
+      if (!this.omat || !this.omat.alueet) return null;
+      for (const a of this.omat.alueet) {
+        const r = a.alue;
+        if (this.lat >= r.lat_min && this.lat <= r.lat_max && this.lon >= r.lon_min && this.lon <= r.lon_max) return a;
+      }
+      return null;
+    }
+    /** Onko laatta jonkin oman alueen kuvajoukossa. */
+    _omaKattaa(z, x, y) {
+      for (const a of this.omat.alueet) {
+        const r = a.rajat && a.rajat[z];
+        if (r && x >= r[0] && x <= r[1] && y >= r[2] && y <= r[3]) return true;
+      }
+      return false;
+    }
+    _omaLaatta(z, x, y) {
+      const avain = z + '/' + x + '/' + y;
+      let img = this.omatLaatat.get(avain);
+      if (img) { this.omatLaatat.delete(avain); this.omatLaatat.set(avain, img); return img; }
+      img = new Image();
+      img.onload = () => this.piirra();
+      img.onerror = () => { img._virhe = true; this.piirra(); };   // puuttuu sivulta tai ei ladattu puhelimeen -> OSM
+      img.src = this.omat.polku.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+      this.omatLaatat.set(avain, img);
+      if (this.omatLaatat.size > 400) this.omatLaatat.delete(this.omatLaatat.keys().next().value);
+      return img;
+    }
+    /** Piirtää laattaruudukon zoomilla zt; hae(z, x, y) palauttaa kuvan tai null. */
+    _ruudukko(zt, hae) {
+      const g = this.g, s = Math.pow(2, this.z - zt), koko = TILE * s;
       const kx = mx(this.lon) * TILE * Math.pow(2, zt) * s, ky = my(this.lat) * TILE * Math.pow(2, zt) * s;
       const x0 = Math.floor((kx - this.w / 2) / koko), x1 = Math.floor((kx + this.w / 2) / koko);
       const y0 = Math.floor((ky - this.h / 2) / koko), y1 = Math.floor((ky + this.h / 2) / koko);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-        const img = this._laatta(zt, x, y);
-        if (img.complete && !img._virhe && img.naturalWidth)
+        const img = hae(zt, x, y);
+        if (img && img.complete && !img._virhe && img.naturalWidth)
           g.drawImage(img, x * koko - kx + this.w / 2, y * koko - ky + this.h / 2, koko + 0.5, koko + 0.5);
       }
+    }
+    /** Taustakartta. Oman alueen sisällä MML-kuvat (puuttuva kuva -> OSM samalla zoomilla). Alueen tarkinta tasoa
+     *  lähempänä MML-kuva venytetään pohjaksi ja OSM piirretään päälle, jos se latautuu (verkossa tarkempi, ilman verkkoa MML). */
+    _tausta() {
+      const zn = Math.max(3, Math.min(18, Math.round(this.z))), oma = this._omaAlue();
+      if (!oma || zn < oma.zmin) { this._ruudukko(zn, (z, x, y) => this._laatta(z, x, y)); return; }
+      const zo = Math.min(zn, oma.zmax);
+      this._ruudukko(zo, (z, x, y) => {
+        if (this._omaKattaa(z, x, y)) { const o = this._omaLaatta(z, x, y); if (!o._virhe) return o; }
+        return zo === zn ? this._laatta(z, x, y) : null;
+      });
+      if (zn > zo) this._ruudukko(zn, (z, x, y) => this._laatta(z, x, y));
+    }
+    /** Verkko palasi: epäonnistuneet laatat haetaan uudelleen. */
+    nollaaLaattavirheet() {
+      for (const m of [this.laatat, this.omatLaatat]) for (const [k, img] of m) if (img._virhe) m.delete(k);
+      this.piirra();
     }
     _syvyys() {
       if (this.z < 10 || !this.syvyys.length) return;
@@ -1163,7 +1235,7 @@
   const PilkkiKartta = { TILE, HAZOR_JUURI, mx, my, mLat, mLon, etaisyysM, JALKI, jalkiLisaa, jalkiAlfa, jalkiOsat, PYSAHDYS, pysahdykset,
     puraSyvyys, MERKIT, REIKA, LAJIT, reikaViimeisin, aktiivinenReika, saalisYhteenveto, paalaji, lajiTeksti, yhteenvetoTeksti,
     lajienSyvyydet, syvTeksti, jaaVari, JAA_SELITE, lahinAika, puraVaylat, puraPurot, PURO_VARI, lahinVayla, merkkiTyyli, merkkiKuvaus, lampoVari,
-    LAMPO_ASTEIKKO, kayratJanalla, kentta, VirtaAnimaatio, luokkaRajat, puraJarvi, jarviSyvyys, JARVI_VARIT, Kartta };
+    LAMPO_ASTEIKKO, laattaXY, laatatAlueelle, laattaRajat, kayratJanalla, kentta, VirtaAnimaatio, luokkaRajat, puraJarvi, jarviSyvyys, JARVI_VARIT, Kartta };
   if (typeof module !== 'undefined' && module.exports) module.exports = PilkkiKartta;
   else root.PilkkiKartta = PilkkiKartta;
 })(typeof window !== 'undefined' ? window : this);
