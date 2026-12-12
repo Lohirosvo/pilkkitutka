@@ -82,14 +82,14 @@ const kp = K.jarviSyvyys(LJ, laQ, loQ);
 ok(kp && kp.luokka === 3 && kp.min === 6 && kp.max === 10, `ruudun keskipiste ${laQ.toFixed(5)}, ${loQ.toFixed(5)} -> ${kp && kp.min}–${kp && kp.max} m`);
 ok(K.jarviSyvyys(LJ, JS.lappajarvi.lat, JS.lappajarvi.lon) === null, 'Lappajärven keskipiste on Kärnänsaarella (maa) -> null');
 ok(K.jarviSyvyys(LJ, 63.0, 23.0) === null && K.jarviSyvyys(LJ, 63.26, 23.545) === null, 'ruudukon ulkopuolella / maalla null');
-// Hirvijärvi ja Varpula C-MAP-kuvasta (24.11.2026): luokat 0–2, 2–4, 4–6 m + anturi 0,25
+// Hirvijärvi ja Varpula C-MAP-kuvasta (24.11.2026): luokat 0–2, 2–4, 4–6 m; anturikorjaus jo C-MAP-kartassa (12.12.2026: ei +0,25 m)
 const VJ = K.puraJarvi('varpula', JS.varpula);
 const ala = P => { let n = 0; for (let q = 0; q < P.W * P.H; q++) n += P.maski[q]; return n * P.ruutu * P.ruutu / 1e6; };
 ok(JSON.stringify(HJ.rajat) === '[0,2,4,6]' && HJ.ruutu === 50 && Math.abs(ala(HJ) - 11.72) < 0.05 && Math.abs(ala(VJ) - 3.14) < 0.05, `Hirvijärvi ${ala(HJ).toFixed(2)} km², Varpula ${ala(VJ).toFixed(2)} km², rajat 0/2/4/6`);
 const keski = (P, l) => { for (let q = 0; q < P.W * P.H; q++) if (P.maski[q] && P.luokka[q] === l) { const j = Math.floor(q / P.W), i = q % P.W, la = P.pohjoisLat - (j + 0.5) * P.ruutu / 111320;
   return [la, P.lansiLon + (i + 0.5) * P.ruutu / (111320 * Math.cos(la * Math.PI / 180))]; } };
 const hv = K.jarviSyvyys(HJ, ...keski(HJ, 2)), vv = K.jarviSyvyys(VJ, ...keski(VJ, 1));
-ok(hv.min === 4.25 && hv.max === 6.25 && vv.min === 2.25 && vv.max === 4.25, `ruudun syvyys anturikorjauksella: Hirvijärvi ${hv.min}–${hv.max}, Varpula ${vv.min}–${vv.max}`);
+ok(hv.min === 4 && hv.max === 6 && vv.min === 2 && vv.max === 4 && HJ.anturiM === 0 && VJ.anturiM === 0, `ruudun syvyys kartan arvoin (ei tuplaanturia): Hirvijärvi ${hv.min}–${hv.max}, Varpula ${vv.min}–${vv.max}`);
 const vk = keski(VJ, 0), hvk = K.jarviSyvyys(HJ, ...vk);
 ok(hvk === null && vk[1] > 23.11, `Varpulan ruutu (${vk[0].toFixed(4)}, ${vk[1].toFixed(4)}) ei ole Hirvijärven ruudukossa`);
 let syvin = 0; for (let q = 0; q < LJ.W * LJ.H; q++) if (LJ.maski[q] && LJ.luokka[q] < 13) syvin = Math.max(syvin, LJ.luokka[q]);
