@@ -1,8 +1,9 @@
 /* Pilkkitutka – varpula.js v3 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
  * v3 (Hannu 12.12.2026: "Voitto24 oli kisan paras paikka eli voittopaikka. Se vaeltaa veden korkeuden mukaan siinä
- *   alueella." "Tarkka reikä." "Pinta laskee niin kartalla syvemmälle."): eteläaltaan paikka vaeltaa rinteellä niin, että
- *   jään alla on aina tavoitesyvyys vettä. Tavoite 1,8 m on oletus [O]: VOITTO24 (kartalla 3,1 m) tavallisena kisapäivänä
- *   (alennus noin 1,0 m, jää 0,45 m). Kisapäivä tarkentaa tavoitteen SYKE:n vedenkorkeudesta.
+ *   alueella." "Tarkka reikä." "Pinta laskee niin kartalla syvemmälle." Kisa "24. maaliskuuta 2024 ja on samaan aikaan joka
+ *   vuosi viikonloppuna"): eteläaltaan paikka vaeltaa rinteellä niin, että jään alla on aina sama vesi kuin voittoreiässä
+ *   kisapäivänä. [T SYKE Vedenkorkeus, Paikka 2707 Varpulan tekojärvi] syksyn 2023 huippu 9189 cm (1.10.2023), 24.3.2024
+ *   9029 cm -> alennus 1,60 m; jää arviona 0,5 m -> tavoite = 3,1 + 0,2 − 1,60 − 0,5 = 1,2 m [L].
  * v2 (Hannu 12.12.2026 illalla, Lowrance-kuvat "Varpulan Tekojärvi" -kartasta: "Mennään näillä. Vain viimmeinen
  *   'erityisen hyvä'"): Romukivet, uoman syvänne, penkka, haaran suu ja luoteissyvänne siirretty kuvien kursoreihin
  *   ja kalapisteiden ryppääseen [L kuvan ruudukosta ±5–15 m]; uudet ehdokkaat kumpare 1022 ja eteläaltaan rinne
@@ -51,9 +52,9 @@
     { id: 'etela', nimi: 'Eteläaltaan rinne (VOITTO24)', lat: 62.794967, lon: 23.143033, syv: 3.1, happi: 0,
       rakenne: 'Kisan 2024 voittoreikä VOITTO24. Paikka vaeltaa rinteellä vedenkorkeuden mukaan: pinnan laskiessa kartalla syvemmälle.',
       // rinne matalasta syvään [lat, lon, kartan syvyys m] Hannun Lowrance-kuvasta [L ±10–15 m]: 2,2 m, SUV24, VOITTO24, 3,5 m
-      vaeltaa: { tavoite: 1.8, rinne: [[62.794450, 23.145367, 2.2], [62.794300, 23.143717, 2.5], [62.794967, 23.143033, 3.1], [62.795383, 23.143417, 3.5]] },
-      ismete: { kausi: ['01-01', '01-20', '03-10', '03-31'], ohje: 'Rivi rinteen suuntaisesti, syötit 10–30 cm pohjasta.' },
-      pilkki: { kausi: ['12-20', '01-10', '03-15', '04-05'], ohje: 'Rinne ylös ja alas; matalassa kevyt pilkki.' } },
+      vaeltaa: { tavoite: 1.2, kisa: ['03-15', '03-31'], rinne: [[62.794450, 23.145367, 2.2], [62.794300, 23.143717, 2.5], [62.794967, 23.143033, 3.1], [62.795383, 23.143417, 3.5]] },
+      ismete: { kausi: ['01-15', '02-20', '04-05', '04-20'], ohje: 'Rivi rinteen suuntaisesti, syötit 10–30 cm pohjasta.' },
+      pilkki: { kausi: ['01-15', '02-20', '04-05', '04-20'], ohje: 'Rinne ylös ja alas tavoitesyvyyden ympärillä; kevyt pilkki.' } },
     { id: 'haara', nimi: 'Kaakkoishaaran suu', lat: 62.797350, lon: 23.151550, syv: 2.8, happi: 0, matala: true,
       rakenne: 'Kiviluoman kylmä, hapekas tulovesi leviää jään alle; runsaslumisena keväänä kalat pysähtyvät suulle.',
       varoitus: 'Älä mene haaran perälle: Kiviluoman virta heikentää jäätä.',
@@ -155,8 +156,10 @@
       if (P0.vaeltaa) {
         const v = vaellus(P0.vaeltaa, alennusM, jaa);
         P = Object.assign({}, P0, { lat: v.lat, lon: v.lon, syv: v.syv });
-        syyt.push(v.paa === 'matala' ? 'vaeltava paikka rinteen matalassa päässä (täysi allas)'
+        syyt.push(v.paa === 'matala' ? 'vaeltava paikka rinteen matalassa päässä (pinta vielä korkealla)'
           : v.paa === 'syva' ? 'vaeltava paikka rinteen syvässä päässä (pinta alhaalla)' : `vaeltava paikka nyt ${String(v.syv.toFixed(1)).replace('.', ',')} m:n kohdalla`);
+        const K = P0.vaeltaa.kisa;
+        if (K && d >= kausiPaiva(K[0]) && d <= kausiPaiva(K[1])) syyt.push('kisan aika: VOITTO24 voitti 24.3.2024');
       }
       const kp = kausiPaino(T.kausi, d), alku = kausiPaiva(T.kausi[0]);
       let k = kp * (T.kerroin || 1);
