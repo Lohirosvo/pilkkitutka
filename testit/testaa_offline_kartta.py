@@ -84,7 +84,11 @@ try:
         s.goto(URL); s.evaluate("localStorage.clear()")
         s.evaluate("Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 8000))])"); s.reload(); s.wait_for_selector("#k-briiffi li", timeout=15000)
         tarkista(s.evaluate("!!navigator.serviceWorker.controller"), "service worker hallitsee sivua")
-        s.click("nav button[data-ruutu=kartta]"); s.wait_for_timeout(500)
+        s.click("nav button[data-ruutu=kartta]")
+        try:   # kartta.json ja välimuistin laskenta voivat viedä hetken, kun koneella on muuta kuormaa
+            s.wait_for_function("document.querySelector('#k-offline').innerText.includes('Lataa puhelimeen')", timeout=10000)
+        except Exception:
+            pass
         teksti = s.inner_text("#k-offline")
         tarkista("Testialue" in teksti and "Lataa puhelimeen" in teksti and f"/ {a0['valmiina']} kuvaa" in teksti, "kortti näyttää alueen ja Lataa-napin")
         # 3. lataus

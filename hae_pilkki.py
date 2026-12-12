@@ -15,6 +15,7 @@ Vaiheet (jokainen omassa try-lohkossaan – yhden lähteen kaatuminen ei estä m
   6. jaakartta     Copernicus SEAICE BAL: FMI:n/SMHI:n jääkarttoihin perustuva paksuus
   7. vk_tilasto    (vain --tilasto) mareografien talvihistoria leirin vedenkorkeusvahtia varten
   (v011) purot     MML INSPIRE-vesistöt: purojen viimeiset 400 m ennen rantaa, meri ja järvet (hae_purot.py, 30 vrk)
+  (v012) lumi      SYKE LumiAlue: Kyrönjoen lumen aluevesiarvo (Varpulan top 3 -paikkojen kevätarvio)
 
 Tarkistetut rajapintatiedot (FMI avoin data, 23.11.2026):
   - mareografin parametrit WATLEV, WLEVN2K_PT1S_INSTANT, TW_PT1H_AVG; vedenkorkeus millimetreinä
@@ -36,7 +37,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-VERSIO = "v011"
+VERSIO = "v012"
 UA = "pilkkitutka/v008 (+https://lohirosvo.github.io/pilkkitutka/)"
 FMI_WFS = "https://opendata.fmi.fi/wfs"
 
@@ -1054,6 +1055,73 @@ def hae_hazor_tiedustelu(data_kansio, ed):
                                                                                     "polku": "data/hazor/tiedustelu.json"}
 
 
+# ---------------------------------------------------------------- lumi (SYKE Hydrologiarajapinta, LumiAlue)
+# Hannu 12.12.2026: Varpulan top 3 -paikkojen "pitää päivittyä aina kauden mukaan. Jopa sään ja lumen määrän mukaan."
+# [T 12.12.2026] LumiAlue: Paikka_Id 131 "Kyrönjoki,Skatila", Suure_Id 7 = lumen aluevesiarvo (mm); arvot kuun 1. ja 16. päivä.
+# Varpulan omalle valuma-alueelle ei ole sarjaa. "Ahvenen talvi Varpulassa" (6.12.2026): kevään alennus seuraa tämän
+# sarjan suurinta arvoa 1.2.–1.4. (r = 0,76; yli 85 mm -> 1,2–2,0 m, alle 50 mm -> 0,25–1,0 m).
+LUMI_PAIKKA = 131
+LUMI_VUODET = 36
+
+
+def hae_lumi(nyt):
+    """[T 12.12.2026] LumiAlue toimii versiossa 1.1. Ajo on voinut lukita aiemmin toisen version (1.2); jos LumiAlue ei
+    toimi siinä, kokeillaan versiot erikseen (36 talvea × 24 arvoa mahtuu yhdelle 1000 rivin sivulle)."""
+    params = {"$filter": f"Paikka_Id eq {LUMI_PAIKKA} and Aika ge datetime'{nyt.year - LUMI_VUODET}-08-01T00:00:00'",
+              "$orderby": "Aika asc", "$top": 1000}
+    try:
+        rivit = syke_sivut("LumiAlue", params)
+    except Exception as e:
+        rivit, virheet = None, [f"lukittu: {e}"[:200]]
+        for base in SYKE_HYDRO_OSOITTEET:
+            try:
+                rivit = syke_json_osoitteesta(base, "LumiAlue", params).get("value", [])
+                print(f"    LumiAlue: {base}")
+                break
+            except Exception as e2:
+                virheet.append(f"{base.rstrip('/').split('/')[-2]}: {e2}"[:200])
+        if rivit is None:
+            raise RuntimeError(" | ".join(virheet))
+    return lumi_kooste(rivit, nyt)
+
+
+def lumi_kooste(rivit, nyt):
+    """SYKE-rivit -> {kausi: [[pvm, mm]], viimeisin, pv: {KK-PP: [p25, med, p75, n]}, kevatmax: {p25, med, p75, n}}.
+    Talvikausi alkaa elokuusta ja saa kevään vuoden. Aiemmat kaudet antavat tavanomaisen tason päivittäin ja kevään huipun."""
+    arvot = {}
+    for r in rivit:
+        try:
+            arvot[str(r["Aika"])[:10]] = round(float(r["Arvo"]), 1)
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not arvot:
+        raise RuntimeError("ei lumen vesiarvoja")
+    kausi = lambda d: int(d[:4]) + (1 if int(d[5:7]) >= 8 else 0)
+    nyk = kausi(nyt.strftime("%Y-%m-%d"))
+    kaudet = {}
+    for d, v in sorted(arvot.items()):
+        kaudet.setdefault(kausi(d), []).append([d, v])
+    pv, huiput = {}, []
+    for k, rr in kaudet.items():
+        if k >= nyk:
+            continue
+        for d, v in rr:
+            pv.setdefault(d[5:], []).append(v)
+        kevat = [v for d, v in rr if "02-01" <= d[5:] <= "04-01"]
+        if kevat:
+            huiput.append(max(kevat))
+
+    def kv(a, p):
+        a = sorted(a)
+        return a[min(len(a) - 1, int(p * (len(a) - 1) + 0.5))]
+    d0, v0 = max(arvot.items())
+    return {"paikka": LUMI_PAIKKA, "nimi": "Kyrönjoki, Skatila", "suure": "lumen aluevesiarvo (mm)",
+            "kausi": kaudet.get(nyk, []), "viimeisin": [d0, v0],
+            "pv": {k: [kv(a, .25), kv(a, .5), kv(a, .75), len(a)] for k, a in sorted(pv.items()) if len(a) >= 5},
+            "kevatmax": {"p25": kv(huiput, .25), "med": kv(huiput, .5), "p75": kv(huiput, .75), "n": len(huiput)} if huiput else None,
+            "luotu": iso(nyt)}
+
+
 # ---------------------------------------------------------------- jäähavainnot (kausikäyrä)
 # Hannu 28.11.2026: "tutkitaan se fmi jäänpaksuus. Kaudet vaihtelee." -> "Ok" (rakennetaan kausikäyrä).
 # [T 28.11.2026] FMI fmi::observations::seaice::manual::timevaluepair: ICE (jään paksuus cm) ja SNDICE (lumi jäällä cm),
@@ -1269,6 +1337,7 @@ def main(argv=None):
     data["vesi"] = vaihe("vesi", lambda: hae_vesi(nyt, os.path.dirname(os.path.abspath(args.ulos))), ed.get("vesi"))
     data["jarvet"] = vaihe("jarvet", lambda: hae_jarvet(nyt, ed.get("jarvet")), ed.get("jarvet"))
     data["jaahavainnot"] = vaihe("jaahavainnot", lambda: hae_jaahavainnot(nyt, ed.get("jaahavainnot")), ed.get("jaahavainnot"))
+    data["lumi"] = vaihe("lumi", lambda: hae_lumi(nyt), ed.get("lumi"))
     data["hazor"] = vaihe("hazor", lambda: hae_hazor_tiedustelu(os.path.dirname(os.path.abspath(args.ulos)), ed.get("hazor")), ed.get("hazor"))
     if args.tilasto:
         data["vk_tilasto"] = vaihe("vk_tilasto", lambda: laske_tilasto(nyt), ed.get("vk_tilasto"))

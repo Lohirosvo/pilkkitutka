@@ -15,6 +15,7 @@ Raippaluoto) sekä järvi-ikkunat Lappajärvi, Varpula ja Hirvijärvi. Sivu: htt
 | `luotaus.js` | Lowrance-tallenteiden jäsennys ja omat syvyyskäyrät (`window.PilkkiLuotaus`) |
 | `retki.js` | Retken suunnittelu: kuorma, reitti, vaara-alueet (`window.PilkkiRetki`) |
 | `vaarat.js`, `jarvisyvyys.js` | Data: tunnetut vaarapaikat, järvien syvyysruudukot |
+| `varpula.js` | Varpulan top 3 -arvaus ismeteelle ja pilkille: kausi, vedenkorkeus, lumi ja suojasää (`window.Varpula`) |
 | `sw.js` | Välimuisti: verkko ensin, viimeksi haettu sivu ja data varalla; puhelimeen ladattu kartta omassa välimuistissaan |
 | `hae_pilkki.py` | Hakuajo: jokainen lähde omana vaiheenaan, kaatuva lähde ei kaada muita, vanha data säilyy |
 | `hae_syvyys.py`, `hae_vaylat.py`, `hae_purot.py` | Traficomin syvyyskäyrät, Väyläviraston väylät, MML:n purot (kerran kuussa) |
@@ -52,6 +53,8 @@ Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json
 - `testaa_karttakuvavaihe.py`: karttakuvien haku valepalvelimesta (raja, järjestys, 60 vrk, virheet, avain ei lokissa)
 - `testaa_offline_kartta.py`: lataus puhelimeen, piirto, sovelluspäivitys ja sivu ilman verkkoa service workerin kanssa
 - `testaa_seuranta.py`: seuranta (piste keskellä, kartta liikkuu), mittajana ja kartan alaosan asettelu
+- `testaa_varpula.js`, `testaa_varpula_sivu.py`: Varpulan top 3 kauden, lumen ja sään mukaan; paikat C-MAP-ruudukon vedessä; kortti ja merkit
+- `testaa_lumivaihe.py`: lumen aluevesiarvo (SYKE LumiAlue, Kyrönjoki) valerajapinnalla
 
 Koodin lataus (push) → testit → haku → julkaisu. Kaatuneet testit = ei julkaisua (punainen ajo).
 Ajastetut haut eivät aja testejä, jotta data pysyy tuoreena; ne julkaisevat varaston koodin sellaisenaan, joten

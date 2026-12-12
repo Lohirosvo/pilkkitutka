@@ -1,4 +1,6 @@
-/* Pilkkitutka – kartta.js v014 (29.11.2026)
+/* Pilkkitutka – kartta.js v015 (12.12.2026)
+ * v015 (Hannu 12.12.: "Sijoita 3 top pistettä ismete ja pilkki arvausta kartalle … Varpulan tekoaltaalla"): vinkit-kerros,
+ *      ismete I1–I3 (oranssi) ja pilkki P1–P3 (violetti); sama paikka molemmissa -> merkit vierekkäin. Napautus: laji 'vinkki'.
  * v014 (Hannu 29.11.: "Saisi pysyä piste paikalla ja kartta liikkua"; "mittajana"): seurannassa lähennys ja loitonnus
  *      (nipistys, napit, kaksoisnapautus) pitävät oman sijainnin keskellä eivätkä katkaise seurantaa; vain yhden sormen veto
  *      katkaisee. seuraaSijaintia: 12 px kuollut alue GPS-heiluntaa vastaan. mittajana(lat, z): pyöreä matka ja pituus px.
@@ -456,6 +458,7 @@
       this.purot = [];             // puraPurot-tulokset alueittain (v012)
       this.omat = null;            // v013: { polku, alueet: [{ alue, zmin, zmax, rajat }] } – oma taustakartta (MML)
       this.omatLaatat = new Map();
+      this.vinkit = [];            // v015: Varpulan top 3 -arvaus [{ tunnus, tapa, lat, lon, … }]
       this.salmet = []; this.salmiVirtaFn = null; this.salmiLuonnos = null; this.vainNapautus = false;
       this.vaarat = [];            // vaarat.js: { id, nimi, reuna: [[lat, lon], ...], keski }
       this.jarvet = [];            // puraJarvi-tulokset
@@ -533,6 +536,7 @@
       if (this.kerrokset.vaylat && this.merkitNakyvissa()) this._turvalaitteet();
       if (this.kerrokset.tuuli) this._tuuliKerros();
       this._leiri();
+      if (this.kerrokset.vinkit !== false) this._vinkit();
       this._pisteet();
       this._luonnos();
       this._gps();
@@ -1081,6 +1085,23 @@
         }
       }
     }
+    /** Vinkkimerkin paikka ruudulla: ismete vasemmalle, pilkki oikealle, jotta sama paikka näkyy molempina. */
+    _vinkkiXY(v) { const [x, y] = this.ruutu(v.lat, v.lon); return [x + (v.tapa === 'ismete' ? -11 : 11), y]; }
+    _vinkit() {
+      const g = this.g;
+      for (const v of this.vinkit) {
+        const [x, y] = this._vinkkiXY(v);
+        if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue;
+        const valittu = this.valittu && this.valittu.laji === 'vinkki' && this.valittu.kohde === v, r = valittu ? 13 : 11;
+        g.save();
+        g.beginPath(); g.roundRect ? g.roundRect(x - r, y - r, 2 * r, 2 * r, 5) : g.rect(x - r, y - r, 2 * r, 2 * r);
+        g.fillStyle = v.tapa === 'ismete' ? '#ef6c00' : '#6a1b9a'; g.globalAlpha = v.heikko ? 0.55 : 1; g.fill();
+        g.globalAlpha = 1; g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+        g.fillStyle = '#fff'; g.font = '700 11px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(v.tunnus, x, y + 0.5);
+        g.restore();
+      }
+    }
     _leiri() {
       if (!this.leiri || this.leiri.lat == null) return;
       const [x, y] = this.ruutu(this.leiri.lat, this.leiri.lon);
@@ -1102,6 +1123,11 @@
       for (const p of this.pisteet) {
         const [px, py] = this.ruutu(p.lat, p.lon), d = Math.hypot(px - x, py - y);
         if (d <= 26 && (!paras || d < paras.d)) paras = { laji: 'piste', kohde: p, d };
+      }
+      if (paras) return paras;
+      if (this.kerrokset.vinkit !== false) for (const v of this.vinkit) {
+        const [px, py] = this._vinkkiXY(v), d = Math.hypot(px - x, py - y);
+        if (d <= 18 && (!paras || d < paras.d)) paras = { laji: 'vinkki', kohde: v, d };
       }
       if (paras) return paras;
       for (const r of this.reiat) {

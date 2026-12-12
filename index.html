@@ -207,6 +207,8 @@
   .karttaala-rivi { display: flex; align-items: flex-end; gap: 6px; flex-wrap: wrap; }
   .mittajana { font-size: 11px; font-weight: 700; color: #222; background: rgba(255, 255, 255, .8); border-radius: 4px; padding: 1px 5px 2px; }
   .mittajana span { display: block; height: 6px; border: 2px solid #222; border-top: 0; margin-top: 1px; }
+  ol.vinkit { margin: 2px 0 4px; padding-left: 0; list-style: none; }   /* v029 */
+  ol.vinkit li { margin: 4px 0; cursor: pointer; }
   .karttakoord { font-size: 12px;
     background: var(--karttatila); color: var(--karttatila-teksti); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
   .koord { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -344,6 +346,7 @@
       <div class="salmityokalu" id="salmityokalu" hidden></div>
     </div>
     <div class="kortti kerrokset" id="k-kerrokset"></div>
+    <div class="kortti" id="k-varpula" hidden></div>
     <div class="kortti" id="k-luotaus"></div>
     <div class="kortti">
       <div class="rivi">
@@ -384,6 +387,7 @@
 <script src="luotaus.js"></script>
 <script src="retki.js"></script>
 <script src="vaarat.js"></script>
+<script src="varpula.js"></script>
 <script>
 'use strict';
 /* Pilkkitutka v006 (24.11.2026) – järvi-ikkunat (Lappajärvi, Varpula, Hirvijärvi), kokonäyttö.
@@ -394,7 +398,7 @@
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v028';
+const VERSIO = 'v029';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -1650,6 +1654,7 @@ function naytaKohde(os) {
   if (os.laji === 'reika') { naytaReika(os.kohde); return; }
   if (os.laji === 'salmi') { naytaSalmi(os.kohde); return; }
   if (os.laji === 'vaara') { naytaVaara(os.kohde); return; }
+  if (os.laji === 'vinkki') { naytaVinkki(os.kohde); return; }
   if (os.laji === 'merkki') {
     el.innerHTML = `<b>${esc(PK.merkkiKuvaus(os.kohde))}</b><p class="pieni hiljainen" style="margin:6px 0">Väylävirasto, vesiväyläaineisto. Ei navigointiin.</p>
       <div class="rivi"><button class="nappi toissijainen" id="kohde-sulje">Sulje</button></div>`;
@@ -1712,6 +1717,7 @@ function avaaKartta() {
     window.addEventListener('online', () => { if (KARTTA) KARTTA.nollaaLaattavirheet(); });
     paivitaPysahdykset();
     asetaOmatKuvat();
+    paivitaVarpula();
   }
   aloitaSeuranta(); paivitaMittajana();
   laskeLadatut();
@@ -2359,6 +2365,49 @@ function paivitaMittajana() {
   const M = PK.mittajana(KARTTA.lat, KARTTA.z, 110);
   el.innerHTML = `${M.teksti}<span style="width:${Math.round(M.px)}px"></span>`;
 }
+// v029 (Hannu 12.12.2026): Varpulan top 3 -arvaus ismeteelle ja pilkille, päivittyy kauden, vedenkorkeuden, lumen ja
+// sääennusteen mukaan (varpula.js). Paikat julkisessa koodissa Hannun valinnalla.
+let VTOP = null;
+const lause = t => /[.!?]$/.test(t) ? t : t + '.';
+function paivitaVarpula() {
+  const el = $('k-varpula'), varpula = ASET.alue === 'varpula' && typeof Varpula !== 'undefined';
+  VTOP = varpula ? Varpula.top3({ t: new Date(), lumi: DATA && DATA.lumi, jarvi: DATA && (DATA.jarvet || []).find(j => j.tunnus === 'varpula'),
+    saa: DATA && (DATA.saa || []).find(s => s.jarvi === 'varpula') }) : null;
+  if (VTOP) for (const v of [...VTOP.ismete, ...VTOP.pilkki]) v.heikko = v.paino < 0.1;
+  if (KARTTA) { KARTTA.vinkit = VTOP ? [...VTOP.ismete, ...VTOP.pilkki] : []; KARTTA.piirra(); }
+  if (!el) return;
+  el.hidden = !VTOP;
+  if (!VTOP) { el.innerHTML = ''; return; }
+  const T = VTOP.tila, rivi = v => `<li data-vinkki="${v.tunnus}"><b>${v.tunnus} ${esc(v.nimi)}</b>${v.heikko ? ' <span class="hiljainen">(heikko vaihtoehto)</span>' : ''}<br>
+    <span class="pieni">${esc(lause(v.syyt.join(' · ')))} Vettä jään alla noin ${fi(v.vesi_m, 1)} m.</span></li>`;
+  const varoitukset = [...new Set([...VTOP.ismete, ...VTOP.pilkki].map(v => v.varoitus).filter(Boolean))];
+  el.innerHTML = `<h2>Top 3 -arvaus: ismete ja pilkki</h2>
+    <p class="pieni hiljainen">Arvio tarinasta ja syvyyskartasta, ei saalistietoa. Järjestys päivittyy kauden, vedenkorkeuden, lumen ja sääennusteen mukaan.</p>
+    <p style="margin:8px 0 2px"><b style="color:#ef6c00">Ismete</b></p><ol class="vinkit">${VTOP.ismete.map(rivi).join('')}</ol>
+    <p style="margin:8px 0 2px"><b style="color:#8e24aa">Pilkki</b></p><ol class="vinkit">${VTOP.pilkki.map(rivi).join('')}</ol>
+    <p class="pieni">${T.alennus ? `Pinta laskenut syksystä ${fi(T.alennus.m, 2)} m (SYKE, ${esc(pvmFi(T.alennus.pvm))})` : 'Vedenkorkeustieto puuttuu (oletetaan täysi allas)'}
+      · jää noin ${fi(T.jaa_m, 1)} m (arvio päivämäärästä) · ${esc(T.lumi.teksti)}
+      ${T.saa ? ` · Sää 48 h: ${T.saa.suoja ? `suojasää, ${T.saa.tunteja} h yli 0 °C` : `${T.saa.tunteja} h yli 0 °C`}.` : ''}</p>
+    ${varoitukset.length ? `<p class="pieni"><b>Jää:</b> ${varoitukset.map(esc).join(' ')} Tarkista jää aina itse.</p>` : ''}
+    <p class="pieni hiljainen">Napauta riviä: kartta siirtyy paikalle. Merkit kartalla: oranssi I = ismete, violetti P = pilkki.</p>`;
+  el.querySelectorAll('[data-vinkki]').forEach(li => li.onclick = () => {
+    const v = KARTTA && KARTTA.vinkit.find(x => x.tunnus === li.dataset.vinkki); if (!v) return;
+    KARTTA.seuraa = false; KARTTA.keskita(v.lat, v.lon, Math.max(KARTTA.z, 15));
+    KARTTA.valittu = { laji: 'vinkki', kohde: v }; naytaVinkki(v);
+    $('karttakehys').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+}
+function naytaVinkki(v) {
+  const el = $('karttapaneeli'), etGps = GPS ? ` · ${fi(PK.etaisyysM(GPS.lat, GPS.lon, v.lat, v.lon))} m sinusta` : '';
+  el.innerHTML = `<b style="color:${v.tapa === 'ismete' ? '#ef6c00' : '#8e24aa'}">${v.tunnus} · ${v.tapa === 'ismete' ? 'Ismete' : 'Pilkki'} – arvaus</b><br>
+    <b>${esc(v.nimi)}</b><br><span class="pieni hiljainen">${fi(v.lat, 5)} N, ${fi(v.lon, 5)} E${etGps}</span>
+    <p class="pieni" style="margin:6px 0">${esc(lause(v.syyt.join(' · ')))} Vettä jään alla noin ${fi(v.vesi_m, 1)} m.</p>
+    <p class="pieni" style="margin:6px 0">${esc(v.rakenne)}</p>
+    <p class="pieni" style="margin:6px 0"><b>Ohje:</b> ${esc(v.ohje)}</p>
+    ${v.varoitus ? `<p class="pieni" style="margin:6px 0"><b>Jää:</b> ${esc(v.varoitus)}</p>` : ''}
+    <div class="rivi"><button class="nappi toissijainen" id="kohde-sulje">Sulje</button></div>`;
+  el.hidden = false; $('kohde-sulje').onclick = suljePaneeli;
+}
 function sijaintiTeksti() {
   if (!GPS) return { koord: null, lisa: KARTTA_GPS_VIRHE ? KARTTA_GPS_VIRHE : 'odotetaan GPS:ää…' };
   const ika = (Date.now() - GPS.t) / 1000;
@@ -2648,8 +2697,8 @@ function korttiRetki(c) {
 // ---- karttakerrokset
 let ANIM = null;
 const VAYLA_TILA = new Map();
-const KERROS_NIMET = [['jaa', 'Jää'], ['pohja', 'Pohja °C'], ['virta', 'Virta'], ['tuuli', 'Tuuli'], ['vaylat', 'Väylät'], ['vaarat', 'Vaarat'], ['purot', 'Purot'], ['hazor', 'Heikot jäät']];
-const OLETUS_PAALLA = new Set(['vaarat', 'hazor', 'purot']);   // päällä, kunnes käyttäjä kytkee pois (false)
+const KERROS_NIMET = [['jaa', 'Jää'], ['pohja', 'Pohja °C'], ['virta', 'Virta'], ['tuuli', 'Tuuli'], ['vaylat', 'Väylät'], ['vaarat', 'Vaarat'], ['purot', 'Purot'], ['hazor', 'Heikot jäät'], ['vinkit', 'Top 3']];
+const OLETUS_PAALLA = new Set(['vaarat', 'hazor', 'purot', 'vinkit']);   // päällä, kunnes käyttäjä kytkee pois (false)
 function kerrosPaalla() { const k = ASET.kerrokset || {}; return onJarvi() ? !!k.tuuli : !!(k.jaa || k.pohja || k.virta || k.tuuli); }   // aikariippuvat
 function kerrosAika() { const t = Date.now() + KERROS.tunnit * 3600e3; return Math.round(t / 3600e3) * 3600e3; }
 function sidoKerrokset() {
@@ -2848,7 +2897,8 @@ function paivitaAttr() {
 function korttiKerrokset() {
   const el = $('k-kerrokset'); if (!el) return;
   const k = ASET.kerrokset, V = VESI && VESI.virta;
-  const nimet = onJarvi() ? KERROS_NIMET.filter(([a]) => a === 'tuuli' || a === 'vaylat' || a === 'vaarat' || a === 'purot' || a === 'hazor') : KERROS_NIMET;
+  const nimet = onJarvi() ? KERROS_NIMET.filter(([a]) => a === 'tuuli' || a === 'vaylat' || a === 'vaarat' || a === 'purot' || a === 'hazor' || (a === 'vinkit' && ASET.alue === 'varpula'))
+    : KERROS_NIMET.filter(([a]) => a !== 'vinkit');
   let h = `<div class="valitsin">${nimet.map(([a, t]) => `<button data-kerros="${a}" class="${(OLETUS_PAALLA.has(a) ? k[a] !== false : k[a]) ? 'valittu' : ''}">${t}</button>`).join('')}</div>`;
   if (onJarvi()) {
     const P = KARTTA && KARTTA.jarvet.find(x => x.tunnus === alue().syvyys);
@@ -3600,6 +3650,7 @@ function piirra() {
     try { k(c); } catch (e) { console.error(k.name, e); }
   }
   try { korttiMittaukset(); } catch (e) { console.error('korttiMittaukset', e); }
+  try { paivitaVarpula(); } catch (e) { console.error('paivitaVarpula', e); }
   try { korttiReika(); korttiReiat(); } catch (e) { console.error('reikäkortit', e); }
   piirraTilanne(c);
   try { korttiKerrokset(); sidoKerrokset(); if (KARTTA && NAKYVA === 'kartta') KARTTA.piirra(); } catch (e) { console.error('kerrokset', e); }
