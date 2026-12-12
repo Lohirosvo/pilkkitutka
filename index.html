@@ -398,7 +398,7 @@
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v029';
+const VERSIO = 'v030';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -432,7 +432,7 @@ const VARAPISTEET = [                  // jos dataa ei ole, paikat silti valitta
 const VARI = { vesi: 'var(--vari-vesi)', ennuste: 'var(--vari-ennuste)', leiri: 'var(--vari-leiri)', il: 'var(--vari-il)' }; // teemaväreinä style-attribuutissa
 const OLETUS = { paikka: 'Åminne', leiri: { lat: null, lon: null, korkeus_m: 0.57, marginaali_m: 0.15 },
   jalkiPaalla: false, nayttoPaalla: false, pysahdys: { min: 5, sade: 20 }, kartta: null,
-  pilkki: 'tasapaino', aurinko: false, teemaTumma: 'perus', teemaVaalea: 'aurinko',
+  pilkki: 'pommi', aurinko: false, teemaTumma: 'perus', teemaVaalea: 'aurinko',
   kerrokset: { jaa: false, pohja: false, virta: false, tuuli: false, vaylat: true, vaarat: true, hazor: true, purot: true }, virtaTaso: 0, virtaviivat: true,
   alue: 'meri', paikat: {}, nakymat: {} };
 
@@ -441,6 +441,9 @@ const $ = id => document.getElementById(id);
 function lueLS(k, oletus) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : oletus; } catch (e) { return oletus; } }
 function kirjoitaLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 const ASET = Object.assign({}, OLETUS, lueLS('pilkki_asetukset', {}));
+// v030 (Hannu 7.12. ja 12.12.2026): tasapainopilkin oletus Pilkkipajan Pommi, morrin oletus 5 g. Kertasiirto: vanha
+// oletus 'tasapaino' (tallentui asetuksiin aina) -> 'pommi', painoton 'morri' -> 'morri5'. Merkki estää toiston.
+if (!ASET.pilkitV) { if (ASET.pilkki === 'tasapaino') ASET.pilkki = 'pommi'; else if (ASET.pilkki === 'morri') ASET.pilkki = 'morri5'; ASET.pilkitV = 1; }
 ASET.leiri = Object.assign({}, OLETUS.leiri, ASET.leiri || {});
 ASET.pysahdys = Object.assign({}, OLETUS.pysahdys, ASET.pysahdys || {});
 ASET.kerrokset = Object.assign({}, OLETUS.kerrokset, ASET.kerrokset || {});
@@ -1264,9 +1267,15 @@ function korttiMittaukset() {
 
 // --- reikäloki ja Kala kiinni (vaihe 3; vain tässä puhelimessa)
 const PILKIT = {                        // Hannu 23.11.2026: "tee ja pommi, tasapaino (oletus)"
-  tasapaino: 'Tasapainopilkki', pommi: 'Pommi', pysty: 'Pystypilkki', morri: 'Morri',
+  // v030 Hannu 12.12.2026: "pommi on tasapainopilkki, yleisimmin käytetty" -> Pilkkipajan Pommi ensin ja oletuksena.
+  // Avaimet ennallaan, jotta vanhat reiät näkyvät oikein: 'pommi' = Pommi, 'tasapaino' = muu tasapainopilkki.
+  pommi: 'Pilkkipajan Pommi', tasapaino: 'Muu tasapainopilkki', pysty: 'Pystypilkki', morri: 'Morri',
   siika: 'Siikapilkki + toukka', kalanpala: 'Kalanpala', muu: 'Muu',
 };
+const MORRI_G = [1, 2, 3, 4, 5], MORRI_OLETUS_G = 5;   // Hannu 7.12.2026: morrit 1–5 g, oletus 5 g; avain 'morri5' jne.
+/** Pilkin näyttönimi: 'morri3' -> 'Morri 3 g'; vanha painoton 'morri' -> 'Morri'. */
+function pilkkiNimi(k) { const m = /^morri(\d+)$/.exec(k || ''); return m ? `Morri ${m[1]} g` : (PILKIT[k] || k || ''); }
+const pilkkiTyyppi = k => /^morri\d+$/.test(k || '') ? 'morri' : k;
 const OTTI = { pohja: 'Pohja', yla: 'Pohjan yllä', vali: 'Välivesi' };
 let REIAT = lueLS('pilkki_reiat', []) || [];
 const RT = { maara: 1, otti: 'pohja', ottiM: null, dialogi: null, suodatin: 'tanaan' };
@@ -1308,7 +1317,7 @@ function korttiReika() {
   const yv = PK.saalisYhteenveto(r.saaliit), etaisyys = tuoreGps() ? PK.etaisyysM(GPS.lat, GPS.lon, r.lat, r.lon) : null;
   const minuutit = Math.round((Date.now() - r.t) / 60000);
   el.innerHTML = `<div class="reikarivi"><h2 style="margin:0">Reikä <span class="tutka" style="text-transform:none">${esc(PK.syvTeksti(r.syvyys_m))} m</span></h2>
-      <span class="pieni hiljainen">${esc(PILKIT[r.pilkki] || r.pilkki || '')} · ${minuutit < 120 ? minuutit + ' min' : Math.round(minuutit / 60) + ' h'}${etaisyys != null ? ' · ' + fi(etaisyys) + ' m' : ''}</span></div>
+      <span class="pieni hiljainen">${esc(pilkkiNimi(r.pilkki))} · ${minuutit < 120 ? minuutit + ' min' : Math.round(minuutit / 60) + ' h'}${etaisyys != null ? ' · ' + fi(etaisyys) + ' m' : ''}</span></div>
     <div class="lajinapit">${PK.LAJIT.map(l => lajiNappi(l, yv[l] ? PK.lajiTeksti(yv[l]) : '')).join('')}</div>
     <p class="pieni hiljainen" style="margin:2px 0 6px">Kuha ≥ ${kuhaAlamitta().cm} cm${kuhaAlamitta().haettu ? ' (haettu)' : ''}${onJarvi() ? '' : ' · rasvaevällinen taimen rauhoitettu'}</p>
     <div class="valitsin" id="r-maara">${[[1, '1 kala'], ['muutama', 'Muutama'], ['monta', 'Monta']].map(([k, t]) =>
@@ -1352,7 +1361,7 @@ function avaaReikaDialogi(pohja) {
   const el = $('k-reika'), m = pohja.muokattava || null;
   const edellinen = REIAT.slice().sort((a, b) => b.t - a.t)[0];
   let syv = m ? m.syvyys_m : pohja.syvyysEhdotus != null ? Math.round(pohja.syvyysEhdotus * 10) / 10 : (edellinen ? edellinen.syvyys_m : null);
-  let pilkki = m ? m.pilkki : (ASET.pilkki || 'tasapaino');
+  let pilkki = m ? m.pilkki : (ASET.pilkki || 'pommi');
   RT.dialogi = true;
   const mitt = !m && pohja.lat != null ? lahinMittaus(pohja.lat, pohja.lon) : (!m && tuoreGps() ? lahinMittaus(GPS.lat, GPS.lon) : null);
   const jaa = m ? m.jaa_cm : (mitt ? mitt.jaa_cm : null), lumi = m ? m.lumi_cm : (mitt ? mitt.lumi_cm : null);
@@ -1364,7 +1373,8 @@ function avaaReikaDialogi(pohja) {
       <input id="r-syv" type="number" inputmode="decimal" step="0.1" min="0.3" max="80" value="${syv == null ? '' : syv}">
       <button class="nappi toissijainen" data-d="0.5" aria-label="Syvempi">+</button></div>
     <label style="margin-top:8px">Pilkki / syötti</label>
-    <div class="valitsin" id="r-pilkit">${Object.entries(PILKIT).map(([k, t]) => `<button data-pilkki="${k}" class="${k === pilkki ? 'valittu' : ''}">${esc(t)}</button>`).join('')}</div>
+    <div class="valitsin" id="r-pilkit">${Object.entries(PILKIT).map(([k, t]) => `<button data-pilkki="${k}" class="${k === pilkkiTyyppi(pilkki) ? 'valittu' : ''}">${esc(t)}</button>`).join('')}</div>
+    <div class="valitsin" id="r-morri" ${pilkkiTyyppi(pilkki) === 'morri' ? '' : 'hidden'} aria-label="Morrin paino">${MORRI_G.map(g => `<button data-morri="${g}" class="${pilkki === 'morri' + g ? 'valittu' : ''}">${g} g</button>`).join('')}</div>
     <details ${jaa != null ? 'open' : ''}><summary>Jää ja lumi (valinnainen)</summary>
       <div class="rivi"><div><label for="r-jaa">Jää (cm)</label><input id="r-jaa" type="number" inputmode="numeric" min="0" value="${jaa == null ? '' : jaa}"></div>
       <div><label for="r-lumi">Lumi (cm)</label><input id="r-lumi" type="number" inputmode="numeric" min="0" value="${lumi == null ? '' : lumi}"></div></div>
@@ -1378,7 +1388,14 @@ function avaaReikaDialogi(pohja) {
     syvEl.value = Math.max(0.5, Math.round(((isFinite(v) ? v : 5) + parseFloat(b.dataset.d)) * 10) / 10);
   });
   el.querySelectorAll('[data-pilkki]').forEach(b => b.onclick = () => {
-    pilkki = b.dataset.pilkki; el.querySelectorAll('[data-pilkki]').forEach(x => x.classList.toggle('valittu', x === b));
+    const k = b.dataset.pilkki;
+    pilkki = k !== 'morri' ? k : pilkkiTyyppi(pilkki) === 'morri' && pilkki !== 'morri' ? pilkki : 'morri' + MORRI_OLETUS_G;
+    el.querySelectorAll('[data-pilkki]').forEach(x => x.classList.toggle('valittu', x === b));
+    $('r-morri').hidden = k !== 'morri';
+    el.querySelectorAll('[data-morri]').forEach(x => x.classList.toggle('valittu', pilkki === 'morri' + x.dataset.morri));
+  });
+  el.querySelectorAll('[data-morri]').forEach(b => b.onclick = () => {
+    pilkki = 'morri' + b.dataset.morri; el.querySelectorAll('[data-morri]').forEach(x => x.classList.toggle('valittu', x === b));
   });
   const sulje = () => { RT.dialogi = null; korttiReika(); if (KARTTA) KARTTA.piirra(); };
   $('r-peruuta').onclick = sulje;
@@ -1431,7 +1448,7 @@ function korttiReiat() {
     const rivit = PK.LAJIT.filter(l => syv[l]).map(l => `${esc(PK.MERKIT[l].nimi)} ${PK.syvTeksti(syv[l].min)}${syv[l].max > syv[l].min ? '–' + PK.syvTeksti(syv[l].max) : ''} m (${syv[l].reikia} reikää)`);
     if (rivit.length) h += `<p class="pieni">Syvyydet, joista saatu ${tasoMerkki('laskettu')}: ${rivit.join(' · ')}</p>`;
     h += '<table><tr><th>Aika</th><th>Syv.</th><th>Pilkki</th><th>Saalis</th></tr>' + valitut.map(r => `<tr>
-      <td>${pvmKlo(r.t)}</td><td>${PK.syvTeksti(r.syvyys_m)}</td><td>${esc(PILKIT[r.pilkki] || '')}</td>
+      <td>${pvmKlo(r.t)}</td><td>${PK.syvTeksti(r.syvyys_m)}</td><td>${esc(pilkkiNimi(r.pilkki))}</td>
       <td>${esc(PK.yhteenvetoTeksti(PK.saalisYhteenveto(r.saaliit)) || '–')}</td></tr>`).join('') + '</table>';
     h += '<p class="pieni hiljainen">Reikää voi muokata tai sen poistaa napauttamalla reikää kartalla.</p>';
   }
@@ -1440,7 +1457,7 @@ function korttiReiat() {
 }
 function naytaReika(r) {
   const el = $('karttapaneeli'), yv = PK.saalisYhteenveto(r.saaliit);
-  el.innerHTML = `<b>Reikä ${esc(PK.syvTeksti(r.syvyys_m))} m</b> <span class="pieni hiljainen">${esc(PILKIT[r.pilkki] || '')} · ${pvmKlo(r.t)}${r.gps === false ? ' · ei GPS' : ''}</span>
+  el.innerHTML = `<b>Reikä ${esc(PK.syvTeksti(r.syvyys_m))} m</b> <span class="pieni hiljainen">${esc(pilkkiNimi(r.pilkki))} · ${pvmKlo(r.t)}${r.gps === false ? ' · ei GPS' : ''}</span>
     <p class="pieni" style="margin:4px 0">${esc(PK.yhteenvetoTeksti(yv) || 'Ei saalista')}${r.jaa_cm != null ? ` · jää ${fi(r.jaa_cm)} cm` : ''}${r.lumi_cm != null ? ` · lumi ${fi(r.lumi_cm)} cm` : ''}</p>
     <div class="pieni hiljainen">Lisää saalis tälle reiälle (määrä ${RT.maara === 1 ? '1' : RT.maara}):</div>
     <div class="lajinapit">${PK.LAJIT.map(l => lajiNappi(l, yv[l] ? PK.lajiTeksti(yv[l]) : '')).join('')}</div>
