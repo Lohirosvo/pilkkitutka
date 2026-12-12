@@ -47,7 +47,7 @@ try:
                  "joulukuussa I1 on Romukivien reuna; tilanne ja varaus näkyvät")
         s.click("#k-varpula li >> nth=0"); s.wait_for_timeout(400)
         k = s.evaluate("[KARTTA.lat, KARTTA.lon, KARTTA.z]")
-        tarkista(abs(k[0] - 62.79845) < 1e-4 and abs(k[1] - 23.1407) < 1e-4 and k[2] >= 15 and "I1 · Ismete – arvaus" in s.inner_text("#karttapaneeli"),
+        tarkista(abs(k[0] - 62.797483) < 1e-4 and abs(k[1] - 23.1437) < 1e-4 and k[2] >= 15 and "I1 · Ismete – arvaus" in s.inner_text("#karttapaneeli"),
                  f"rivin napautus siirtää kartan paikalle ja avaa paneelin {k}")
         s.click("#kohde-sulje")
         xy = s.evaluate("(() => { const v = KARTTA.vinkit.find(x => x.tunnus === 'P1'), [x, y] = KARTTA._vinkkiXY(v), r = $('kartta').getBoundingClientRect(); return [r.left + x, r.top + y]; })()")
