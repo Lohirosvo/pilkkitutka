@@ -42,8 +42,17 @@ const ph = x => x.pilkki.find(y => y.id === 'haara').paino;
 ok(ph(rs) > ph(r) && rs.pilkki.find(y => y.id === 'haara').syyt.some(s => s.startsWith('suojasää')), 'suojasää nostaa haaran suuta maaliskuussa');
 r = aja('2027-04-05T10:00:00', runsas, 190, -5);
 const salmi = r.ismete.concat(r.pilkki).find(x => x.id === 'salmi');
-const haara = r.ismete.find(x => x.id === 'haara'), etela = r.ismete.concat(r.pilkki).find(x => x.id === 'etela');
-ok(r.ismete[0].id === 'luode' && haara && haara.vesi_m >= 0.4 && !etela, `huhtikuu, 1,9 m alennus: luoteissyvänne kärjessä, haaran suussa ${haara && haara.vesi_m.toFixed(1)} m, matala eteläallas pois`);
+const haara = r.ismete.find(x => x.id === 'haara');
+ok(r.ismete[0].id === 'luode' && haara && haara.vesi_m >= 0.4, `huhtikuu, 1,9 m alennus: luoteissyvänne kärjessä, haaran suussa ${haara && haara.vesi_m.toFixed(1)} m`);
+// v3: VOITTO24 vaeltaa rinteellä vedenkorkeuden mukaan (Hannu: "Pinta laskee niin kartalla syvemmälle")
+const E = V.PAIKAT.find(p => p.id === 'etela'), v0 = V.vaellus(E.vaeltaa, 0, 0.2), v1 = V.vaellus(E.vaeltaa, 1.0, 0.45), v2 = V.vaellus(E.vaeltaa, 1.9, 0.5);
+ok(v0.paa === 'matala' && v0.syv === 2.2 && v2.paa === 'syva' && v2.syv === 3.5 && K.etaisyysM(v1.lat, v1.lon, E.lat, E.lon) < 15
+   && Math.abs(v1.syv + 0.2 - 1.0 - 0.45 - E.vaeltaa.tavoite) < 1e-9,
+   `vaeltava paikka: täysi allas 2,2 m, 1,0 m alennus VOITTO24:n kohdalla (${Math.round(K.etaisyysM(v1.lat, v1.lon, E.lat, E.lon))} m), 1,9 m alennus 3,5 m`);
+r = aja('2027-02-20T10:00:00', Object.assign({ viimeisin: ['2027-02-16', 70], kausi: [['2027-02-16', 70]] }, Lpohja), 50, -5);
+const ev = r.ismete.concat(r.pilkki).find(x => x.id === 'etela');
+ok(ev && ev.syyt[0].startsWith('vaeltava paikka nyt') && Math.abs(ev.vesi_m - 1.8) < 0.01 && ev.lat !== E.lat,
+   `helmikuu 0,5 m alennus: eteläallas siirtyy, vettä ${ev && ev.vesi_m.toFixed(2)} m (${ev && ev.syyt[0]})`);
 // paikat vedessä Hannun C-MAP-ruudukolla ja Romukivet Hannun koordinaatista
 const s = fs.readFileSync(__dirname + '/../jarvisyvyys.js', 'utf8'), J = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
 const P = K.puraJarvi('varpula', J.varpula);
