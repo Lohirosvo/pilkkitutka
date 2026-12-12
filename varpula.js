@@ -1,4 +1,8 @@
-/* Pilkkitutka – varpula.js v2 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
+/* Pilkkitutka – varpula.js v3 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
+ * v3 (Hannu 12.12.2026: "Voitto24 oli kisan paras paikka eli voittopaikka. Se vaeltaa veden korkeuden mukaan siinä
+ *   alueella." "Tarkka reikä." "Pinta laskee niin kartalla syvemmälle."): eteläaltaan paikka vaeltaa rinteellä niin, että
+ *   jään alla on aina tavoitesyvyys vettä. Tavoite 1,8 m on oletus [O]: VOITTO24 (kartalla 3,1 m) tavallisena kisapäivänä
+ *   (alennus noin 1,0 m, jää 0,45 m). Kisapäivä tarkentaa tavoitteen SYKE:n vedenkorkeudesta.
  * v2 (Hannu 12.12.2026 illalla, Lowrance-kuvat "Varpulan Tekojärvi" -kartasta: "Mennään näillä. Vain viimmeinen
  *   'erityisen hyvä'"): Romukivet, uoman syvänne, penkka, haaran suu ja luoteissyvänne siirretty kuvien kursoreihin
  *   ja kalapisteiden ryppääseen [L kuvan ruudukosta ±5–15 m]; uudet ehdokkaat kumpare 1022 ja eteläaltaan rinne
@@ -44,8 +48,10 @@
       rakenne: 'Kapeikko ohjaa uoman virtausta ja kalojen liikettä kohti kaakkoishaaraa.',
       ismete: { kausi: ['01-25', '02-10', '03-15', '03-31'], ohje: 'Rivi salmen poikki, matalassa syötit 10–30 cm pohjasta.' },
       pilkki: { kausi: ['01-20', '02-05', '03-20', '04-05'], ohje: 'Kapeikon läpikulkijat: kairaa salmen keskeltä reunoille.' } },
-    { id: 'etela', nimi: 'Eteläaltaan rinne', lat: 62.794667, lon: 23.143700, syv: 2.4, happi: 0,
-      rakenne: 'Rinne 2,2–2,5 m:stä kohti rannan matalikkoa; Hannun pisteet VOITTO24, SUV24 ja 1025.',
+    { id: 'etela', nimi: 'Eteläaltaan rinne (VOITTO24)', lat: 62.794967, lon: 23.143033, syv: 3.1, happi: 0,
+      rakenne: 'Kisan 2024 voittoreikä VOITTO24. Paikka vaeltaa rinteellä vedenkorkeuden mukaan: pinnan laskiessa kartalla syvemmälle.',
+      // rinne matalasta syvään [lat, lon, kartan syvyys m] Hannun Lowrance-kuvasta [L ±10–15 m]: 2,2 m, SUV24, VOITTO24, 3,5 m
+      vaeltaa: { tavoite: 1.8, rinne: [[62.794450, 23.145367, 2.2], [62.794300, 23.143717, 2.5], [62.794967, 23.143033, 3.1], [62.795383, 23.143417, 3.5]] },
       ismete: { kausi: ['01-01', '01-20', '03-10', '03-31'], ohje: 'Rivi rinteen suuntaisesti, syötit 10–30 cm pohjasta.' },
       pilkki: { kausi: ['12-20', '01-10', '03-15', '04-05'], ohje: 'Rinne ylös ja alas; matalassa kevyt pilkki.' } },
     { id: 'haara', nimi: 'Kaakkoishaaran suu', lat: 62.797350, lon: 23.151550, syv: 2.8, happi: 0, matala: true,
@@ -124,6 +130,18 @@
     return n ? { tunteja: h, suoja: h >= 12 } : null;
   }
 
+  /** Vaeltava paikka: kohta rinteellä, jossa kartan syvyys = tavoite − syksyn ylitys + alennus + jää (ääripäissä rinteen pää). */
+  function vaellus(V, alennusM, jaa) {
+    const c = V.tavoite - SYKSY_YLI_KARTAN + alennusM + jaa, R = V.rinne;
+    if (c <= R[0][2]) return { lat: R[0][0], lon: R[0][1], syv: R[0][2], paa: 'matala' };
+    for (let i = 1; i < R.length; i++) if (c <= R[i][2]) {
+      const f = (c - R[i - 1][2]) / (R[i][2] - R[i - 1][2]);
+      return { lat: R[i - 1][0] + f * (R[i][0] - R[i - 1][0]), lon: R[i - 1][1] + f * (R[i][1] - R[i - 1][1]), syv: c, paa: null };
+    }
+    const L = R[R.length - 1];
+    return { lat: L[0], lon: L[1], syv: L[2], paa: 'syva' };
+  }
+
   /** Top 3 ismeteelle ja pilkille. syote: { t: Date, lumi, jarvi (pilkki.json jarvet-rivi), saa (saa-rivi) }. */
   function top3(syote) {
     const t = syote.t || new Date(), d = kausiPaiva(kkpp(t));
@@ -131,8 +149,15 @@
     const jaa = jaaArvio(d), L = lumiTila(syote.lumi, t), S = suojasaa(syote.saa, t);
     const happiAika = Math.max(0, Math.min(1, (d - kausiPaiva('02-01')) / (kausiPaiva('03-22') - kausiPaiva('02-01'))));
     const maalis = d >= kausiPaiva('03-01') && d <= kausiPaiva('05-15');
-    function arvioi(P, tapa) {
+    function arvioi(P0, tapa) {
+      let P = P0;
       const T = P[tapa], syyt = [];
+      if (P0.vaeltaa) {
+        const v = vaellus(P0.vaeltaa, alennusM, jaa);
+        P = Object.assign({}, P0, { lat: v.lat, lon: v.lon, syv: v.syv });
+        syyt.push(v.paa === 'matala' ? 'vaeltava paikka rinteen matalassa päässä (täysi allas)'
+          : v.paa === 'syva' ? 'vaeltava paikka rinteen syvässä päässä (pinta alhaalla)' : `vaeltava paikka nyt ${String(v.syv.toFixed(1)).replace('.', ',')} m:n kohdalla`);
+      }
       const kp = kausiPaino(T.kausi, d), alku = kausiPaiva(T.kausi[0]);
       let k = kp * (T.kerroin || 1);
       if (kp >= 0.99) syyt.push('paras kausi nyt');
@@ -170,7 +195,7 @@
     return tulos;
   }
 
-  const Varpula = { PAIKAT, kausiPaiva, kausiPaino, jaaArvio, alennus, lumiTila, suojasaa, top3 };
+  const Varpula = { PAIKAT, kausiPaiva, kausiPaino, jaaArvio, alennus, lumiTila, suojasaa, vaellus, top3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Varpula;
   else root.Varpula = Varpula;
 })(typeof window !== 'undefined' ? window : this);

@@ -1,8 +1,8 @@
-// Pilkkitutka – service worker v031
+// Pilkkitutka – service worker v032
 // Verkko ensin, välimuisti varalla: jäällä ilman kenttää näkyy viimeksi haettu sivu ja data.
 // v027: karttakuvat (kartta/taustakartta/…) omassa välimuistissa KARTTA, välimuisti ensin. Sitä ei tyhjennetä päivityksessä,
 //       koska puhelimeen ladattu kartta (satoja megatavuja) halutaan säilyttää. Poisto: sovelluksen "Kartta ilman kenttää" -kortti.
-const VERSIO = 'pilkkitutka-v031';
+const VERSIO = 'pilkkitutka-v032';
 const KARTTA = 'pilkkitutka-kartta-v1';
 const KUORI = ['./', './index.html', './kartta.js', './tilanne.js', './luotaus.js', './retki.js', './vaarat.js', './jarvisyvyys.js', './varpula.js'];
 
