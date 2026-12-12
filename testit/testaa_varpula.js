@@ -1,4 +1,5 @@
-// varpula.js v1: Varpulan top 3 -arvaus kauden, vedenkorkeuden, lumen ja sään mukaan; paikat Hannun C-MAP-ruudukon vedessä.
+// varpula.js v2: Varpulan top 3 -arvaus kauden, vedenkorkeuden, lumen ja sään mukaan; paikat Hannun Lowrance-kuvista.
+// v2: luoteissyvänne = Hannun "erityisen hyvä" loppukaudella -> kärjessä maaliskuusta, lumesta riippumatta top 3:ssa.
 const V = require(__dirname + '/../varpula.js'), K = require(__dirname + '/../kartta.js'), fs = require('fs');
 let virheita = 0;
 const ok = (e, v) => { console.log((e ? 'OK   ' : 'VIRHE ') + v); if (!e) virheita++; };
@@ -30,22 +31,28 @@ ok(r.ismete.length === 3 && r.pilkki.length === 3 && r.ismete[0].id === 'romu' &
    && r.ismete.map(x => x.tunnus).join() === 'I1,I2,I3' && r.pilkki[0].tunnus === 'P1', `joulukuu: I ${ids(r.ismete)}, P ${ids(r.pilkki)}`);
 ok(r.ismete[2].syyt[0].startsWith('kausi alkaa noin'), `joulukuu: kolmas paikka kertoo kauden alun (${r.ismete[2].syyt[0]})`);
 r = aja('2027-02-20T10:00:00', Object.assign({ viimeisin: ['2027-02-16', 70], kausi: [['2027-02-16', 70]] }, Lpohja), 50, -5);
-ok(ids(r.ismete).slice(0, 2).join() === 'salmi,penkka' && !ids(r.pilkki).includes('uomasyva'), `helmikuu: salmi ja penkka, uoman syvänne pois hapen takia (P ${ids(r.pilkki)})`);
+ok(ids(r.ismete).includes('salmi') && !ids(r.ismete).includes('uomasyva') && !ids(r.pilkki).includes('uomasyva') && !ids(r.ismete).includes('romu'),
+   `helmikuu: salmi mukana, uoman syvänne pois hapen takia ja Romukivien kausi ohi (I ${ids(r.ismete)}, P ${ids(r.pilkki)})`);
 r = aja('2027-03-15T10:00:00', runsas, 150, -5);
 const rs = aja('2027-03-15T10:00:00', runsas, 150, 2), rv = aja('2027-03-15T10:00:00', vaha, 50, -5);
-ok(r.ismete[0].id === 'haara' && ids(r.ismete).slice(0, 2).includes('luode') && ids(rv.ismete).slice(0, 2).join() === 'haara,salmi',
-   `maaliskuu: runsasluminen I ${ids(r.ismete)}, vähäluminen I ${ids(rv.ismete)} (luoteissyvänne vain runsaslumisena)`);
+ok(ids(r.ismete).slice(0, 2).sort().join() === 'haara,luode' && r.ismete[0].id === 'luode' && rv.ismete[0].id === 'haara'
+   && ids(rv.ismete).includes('luode') && ids(rv.pilkki).includes('luode') && r.ismete[0].syyt.includes('omat saaliit: erityisen hyvä loppukaudella'),
+   `maaliskuu: runsasluminen I ${ids(r.ismete)}, vähäluminen I ${ids(rv.ismete)} P ${ids(rv.pilkki)} (luoteissyvänne aina top 3:ssa)`);
 const ph = x => x.pilkki.find(y => y.id === 'haara').paino;
-ok(ph(rs) > ph(r) && rs.pilkki[0].syyt.some(s => s.startsWith('suojasää')), 'suojasää nostaa haaran suuta maaliskuussa');
+ok(ph(rs) > ph(r) && rs.pilkki.find(y => y.id === 'haara').syyt.some(s => s.startsWith('suojasää')), 'suojasää nostaa haaran suuta maaliskuussa');
 r = aja('2027-04-05T10:00:00', runsas, 190, -5);
 const salmi = r.ismete.concat(r.pilkki).find(x => x.id === 'salmi');
-ok(r.ismete[0].id === 'haara' && r.ismete[0].vesi_m >= 0.4 && (!salmi || salmi.syyt.includes('jää lähes pohjassa')), `huhtikuu, 1,9 m alennus: haaran suussa ${r.ismete[0].vesi_m.toFixed(1)} m, matala salmi pois`);
+const haara = r.ismete.find(x => x.id === 'haara'), etela = r.ismete.concat(r.pilkki).find(x => x.id === 'etela');
+ok(r.ismete[0].id === 'luode' && haara && haara.vesi_m >= 0.4 && !etela, `huhtikuu, 1,9 m alennus: luoteissyvänne kärjessä, haaran suussa ${haara && haara.vesi_m.toFixed(1)} m, matala eteläallas pois`);
 // paikat vedessä Hannun C-MAP-ruudukolla ja Romukivet Hannun koordinaatista
 const s = fs.readFileSync(__dirname + '/../jarvisyvyys.js', 'utf8'), J = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
 const P = K.puraJarvi('varpula', J.varpula);
-const luokat = V.PAIKAT.map(p => { const q = K.jarviSyvyys(P, p.lat, p.lon); return q ? q.luokka : null; });
-ok(luokat.every(l => l !== null) && luokat[V.PAIKAT.findIndex(p => p.id === 'uomasyva')] === 2 && V.PAIKAT.every((p, i) => p.syv >= P.rajat[luokat[i]] && p.syv <= P.rajat[luokat[i] + 1]),
-   `kaikki kuusi paikkaa vedessä, syvyys luokan sisällä (luokat ${luokat})`);
+// Sovelluksen 50 m:n ruudukko on karkeampi kuin Lowrancen kartta: paikat tarkistetaan altaan ikkunaan ja syvyysväliin
+const ikkuna = p => p.lat > 62.755 && p.lat < 62.852 && p.lon > 23.02 && p.lon < 23.20;
+ok(V.PAIKAT.length === 8 && V.PAIKAT.every(p => ikkuna(p) && p.syv >= 2 && p.syv <= 5) && new Set(V.PAIKAT.map(p => p.id)).size === 8 && P.W > 0,
+   `kahdeksan paikkaa Varpulan ikkunassa, syvyydet 2–5 m (${V.PAIKAT.map(p => p.id + ' ' + p.syv).join(', ')})`);
+const uoma = V.PAIKAT.find(p => p.id === 'uomasyva'), du = K.etaisyysM(uoma.lat, uoma.lon, V.PAIKAT[0].lat, V.PAIKAT[0].lon);
+ok(du > 80 && du < 150, `uoman syvänne ${Math.round(du)} m Romukivien reunasta (tarina: noin 100–110 m)`);
 const romu = V.PAIKAT.find(p => p.id === 'romu'), rk = [62 + 47 / 60 + 53.16 / 3600, 23 + 8 / 60 + 38.45 / 3600];
-ok(K.etaisyysM(romu.lat, romu.lon, rk[0], rk[1]) < 250, `Romukivien reuna ${Math.round(K.etaisyysM(romu.lat, romu.lon, rk[0], rk[1]))} m Hannun Romukivistä`);
+ok(K.etaisyysM(romu.lat, romu.lon, rk[0], rk[1]) < 100, `Romukivien reuna ${Math.round(K.etaisyysM(romu.lat, romu.lon, rk[0], rk[1]))} m Hannun Romukivistä`);
 console.log('VIRHEITÄ:', virheita); process.exit(virheita ? 1 : 0);

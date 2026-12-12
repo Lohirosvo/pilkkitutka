@@ -1,10 +1,14 @@
-/* Pilkkitutka – varpula.js v1 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
+/* Pilkkitutka – varpula.js v2 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
+ * v2 (Hannu 12.12.2026 illalla, Lowrance-kuvat "Varpulan Tekojärvi" -kartasta: "Mennään näillä. Vain viimmeinen
+ *   'erityisen hyvä'"): Romukivet, uoman syvänne, penkka, haaran suu ja luoteissyvänne siirretty kuvien kursoreihin
+ *   ja kalapisteiden ryppääseen [L kuvan ruudukosta ±5–15 m]; uudet ehdokkaat kumpare 1022 ja eteläaltaan rinne
+ *   (VOITTO24, SUV24, 1025; kausi oletettu [O]); syvyydet Lowrancen kartasta. Luoteissyvänne = erityisen hyvä loppukaudella.
  * Hannu 12.12.2026: "Sijoita 3 top pistettä ismete ja pilkki arvausta kartalle pilkkitutkaan varpulan tekoaltaalla.
  *   Ne pitää päivittyä aina kauden mukaan. Jopa sään ja lumen määrän mukaan." Valinnat: paikat julkiseen koodiin,
  *   3 ismete + 3 pilkki erikseen, sää- ja lumitekijät Clauden harkinnalla ("Luotan claudeen").
  * Pohja: "Ison ahvenen ismetekalastus Varpulassa" (7.12.2026, viisi patterin paikkaa) ja "Ahvenen talvi Varpulassa"
- *   (6.12.2026). Paikat ovat arvioita, eivät saalistietoa. Koordinaatit: Romukivet Hannulta (62°47'53" N, 23°08'38" E),
- *   muut Hannun C-MAP-ruudukosta (50 m ruudut, 2 m luokat) tarinan kartan mukaan [O] – siirrä, kun omat havainnot kertyvät.
+ *   (6.12.2026). Paikat ovat arvioita; vain luoteissyvänne perustuu Hannun omiin saaliisiin (yksi piste ryppään kohdalla,
+ *   ei yksittäisiä saalispisteitä).
  * Mitä järjestykseen vaikuttaa (Clauden valinta, perusteet tarinasta):
  *   1. kausi: paikkojen kausi-ikkunat ismetesuunnitelmasta; pilkille oma, liikkuvampi ikkuna ja uoman syvänne alkutalveen
  *   2. vettä jään alla nyt: kartan syvyys − toteutunut alennus (SYKE asema, syksyn huipusta) − jään paksuus päivämäärästä [O]
@@ -20,32 +24,40 @@
   // Kartan syvyys (m) täydellä altaalla C-MAP-kartantekokorkeudesta 91,60 m [O: ruudukon luokasta].
   // kausi: [alku, huippu alkaa, huippu loppuu, loppu] KK-PP; hapekas: kärsiikö paikka pohjan happikadosta.
   const PAIKAT = [
-    { id: 'romu', nimi: 'Romukivien uomanpuoleinen reuna', lat: 62.79845, lon: 23.14070, syv: 2.5, happi: 0.1,
-      rakenne: 'Romukivien matalikko laskee vanhaan uomaan; syksyn syönnösalueen ja talvehtimisuoman kynnys.',
+    { id: 'romu', nimi: 'Romukivien uomanpuoleinen reuna', lat: 62.797483, lon: 23.143700, syv: 3.0, happi: 0.1,
+      rakenne: 'Romukivien luotojen ja vanhan uoman välinen reuna; syksyn syönnösalueen ja talvehtimisuoman kynnys.',
       ismete: { kausi: ['11-15', '12-10', '01-20', '02-15'], ohje: 'Rivi matalikon reunalle ja toinen uoman puolelle, syötit 10/30/50 cm pohjasta.' },
       pilkki: { kausi: ['11-15', '12-05', '02-01', '02-20'], ohje: 'Kairaa linja matalikolta uomaan päin, kokeile pohjan tuntumasta 50 cm ylös.' } },
-    { id: 'uomasyva', nimi: 'Vanhan uoman syvänne Romukivien länsipuolella', lat: 62.79885, lon: 23.13766, syv: 4.5, happi: 0.7,
-      rakenne: 'Kiviluoman vanhan uoman syvin kohta lähellä Romukiviä; parvet talvehtivat uomassa vesien jäähdyttyä.',
+    { id: 'uomasyva', nimi: 'Vanhan uoman syvänne Romukivien länsipuolella', lat: 62.797483, lon: 23.141583, syv: 4.8, happi: 0.7,
+      rakenne: 'Kiviluoman vanhan uoman 4,5–5 m:n syvänne noin 100 m Romukivistä; parvet talvehtivat uomassa vesien jäähdyttyä.',
       ismete: { kausi: ['11-15', '12-01', '01-05', '01-31'], kerroin: 0.8, ohje: 'Alkutalvella uoman pohjalle, syötti 10–30 cm pohjasta.' },
       pilkki: { kausi: ['11-15', '12-01', '01-15', '02-05'], ohje: 'Pohjan tuntumasta, luotaimella parvet näkyvät uomassa.' } },
-    { id: 'penkka', nimi: 'Keskiosan vanhan uoman penkka', lat: 62.80155, lon: 23.13019, syv: 3.0, happi: 0.3,
-      rakenne: 'Uoman reuna, jonka vuoden 1960 pelto-ojat leikkaavat; hapen vähetessä ahvenet nousevat penkkaa pitkin.',
+    { id: 'penkka', nimi: 'Keskiosan vanhan uoman penkka', lat: 62.801833, lon: 23.129250, syv: 3.6, happi: 0.3,
+      rakenne: 'Penkan päällinen 3,5–3,8 m, uoma vieressä 4,5–5 m; hapen vähetessä ahvenet nousevat penkkaa pitkin.',
       ismete: { kausi: ['12-20', '01-10', '02-20', '03-10'], ohje: 'Kaksi riviä penkan suuntaisesti: päälle ja juurelle.' },
       pilkki: { kausi: ['12-15', '01-05', '02-25', '03-15'], ohje: 'Liiku penkkaa pitkin; ahvenet harvoin yli 50 cm irti pohjasta.' } },
-    { id: 'salmi', nimi: 'Romukivien ja Roomion välinen salmi', lat: 62.79683, lon: 23.14552, syv: 2.5, happi: 0.1,
+    { id: 'kumpu', nimi: 'Uoman koillisreunan kumpare (1022)', lat: 62.802367, lon: 23.131033, syv: 4.0, happi: 0.2,
+      rakenne: 'Matala kumpare (noin 3,8 m) uoman koillispuolella; Hannun ismete- tai pilkkipaikka 1022.',
+      ismete: { kausi: ['12-20', '01-10', '02-20', '03-10'], ohje: 'Rivi kumpareen reunalta uomaan päin.' },
+      pilkki: { kausi: ['12-15', '01-05', '02-25', '03-15'], ohje: 'Kiertele kumpareen reuna; pohjan tuntuma.' } },
+    { id: 'salmi', nimi: 'Romukivien ja Roomion välinen salmi', lat: 62.79683, lon: 23.14552, syv: 3.3, happi: 0.1,
       rakenne: 'Kapeikko ohjaa uoman virtausta ja kalojen liikettä kohti kaakkoishaaraa.',
       ismete: { kausi: ['01-25', '02-10', '03-15', '03-31'], ohje: 'Rivi salmen poikki, matalassa syötit 10–30 cm pohjasta.' },
       pilkki: { kausi: ['01-20', '02-05', '03-20', '04-05'], ohje: 'Kapeikon läpikulkijat: kairaa salmen keskeltä reunoille.' } },
-    { id: 'haara', nimi: 'Kaakkoishaaran suu', lat: 62.79661, lon: 23.15190, syv: 2.8, happi: 0, matala: true,
+    { id: 'etela', nimi: 'Eteläaltaan rinne', lat: 62.794667, lon: 23.143700, syv: 2.4, happi: 0,
+      rakenne: 'Rinne 2,2–2,5 m:stä kohti rannan matalikkoa; Hannun pisteet VOITTO24, SUV24 ja 1025.',
+      ismete: { kausi: ['01-01', '01-20', '03-10', '03-31'], ohje: 'Rivi rinteen suuntaisesti, syötit 10–30 cm pohjasta.' },
+      pilkki: { kausi: ['12-20', '01-10', '03-15', '04-05'], ohje: 'Rinne ylös ja alas; matalassa kevyt pilkki.' } },
+    { id: 'haara', nimi: 'Kaakkoishaaran suu', lat: 62.797350, lon: 23.151550, syv: 2.8, happi: 0, matala: true,
       rakenne: 'Kiviluoman kylmä, hapekas tulovesi leviää jään alle; runsaslumisena keväänä kalat pysähtyvät suulle.',
       varoitus: 'Älä mene haaran perälle: Kiviluoman virta heikentää jäätä.',
-      ismete: { kausi: ['02-25', '03-10', '04-20', '04-30'], ohje: 'Pääpaikka: syötti 30 cm pohjasta on matalassa samalla lähellä jäätä. Liiku hiljaa.' },
+      ismete: { kausi: ['02-25', '03-10', '04-20', '04-30'], ohje: 'Syötti 30 cm pohjasta on matalassa samalla lähellä jäätä. Liiku hiljaa.' },
       pilkki: { kausi: ['02-25', '03-10', '04-20', '04-30'], ohje: 'Matala vesi: hiljaa, kevyt pilkki lähellä jään alapintaa ja pohjaa.' } },
-    { id: 'luode', nimi: 'Luoteissyvänteen reuna', lat: 62.80469, lon: 23.13265, syv: 3.5, happi: 0.3, lumi: true,
-      rakenne: 'Altaan pohjoispään syvänne: runsaslumisena keväänä valtaosa vedestä ja kaloista pakkautuu tänne.',
+    { id: 'luode', nimi: 'Luoteissyvänteen reuna', lat: 62.804850, lon: 23.131617, syv: 3.6, happi: 0.15, lumi: true, erityinen: true,
+      rakenne: '4 m:n syvänteen reuna pienten kumpareiden vieressä; Hannun omien saaliiden rypäs, erityisen hyvä loppukaudella.',
       varoitus: 'Padon edustalla jää on heikkoa juoksutuksen takia – pysy etäällä padosta.',
-      ismete: { kausi: ['02-20', '03-05', '04-20', '04-30'], ohje: 'Penkan suuntaiset rivit syvänteen reunalle.' },
-      pilkki: { kausi: ['01-15', '02-10', '04-15', '04-30'], ohje: 'Syvänteen reuna: pohjan tuntuma ja puoliväli kontrolliksi.' } },
+      ismete: { kausi: ['02-15', '03-01', '04-20', '04-30'], ohje: 'Rivit syvänteen reunalle kumpareiden väliin, syötit 10/30/50 cm pohjasta.' },
+      pilkki: { kausi: ['02-01', '03-01', '04-15', '04-30'], ohje: 'Kumpareiden reunat ja syvänteen rinne; pohjan tuntuma.' } },
   ];
   const POHJA = 0.08;             // kauden ulkopuolinenkin paikka pysyy listalla järjestyksen perässä
   const SYKSY_YLI_KARTAN = 0.2;   // [O] syksyn täysi allas (1.12.2026 91,80 m) noin 0,2 m kartantekokorkeuden 91,60 m yllä
@@ -135,8 +147,10 @@
         k *= Math.max(0.2, h);
         if (h < 0.85) syyt.push('pohjan happi vähenee – ahvenet penkalle ylemmäs');
       }
+      if (P.erityinen && kp > 0) { k *= 1.25; syyt.push('omat saaliit: erityisen hyvä loppukaudella'); }
       if (P.lumi && maalis) {
-        const lk = { runsas: 1.3, tavallinen: 0.85, vaha: 0.55, tuntematon: 0.85 }[L.luokka];
+        const lk = P.erityinen ? { runsas: 1.3, tavallinen: 1, vaha: 0.9, tuntematon: 1 }[L.luokka]
+          : { runsas: 1.3, tavallinen: 0.85, vaha: 0.55, tuntematon: 0.85 }[L.luokka];
         k *= lk; if (lk > 1) syyt.push('runsasluminen kevät: vesi ja kalat pakkautuvat syvänteeseen');
       }
       if (P.id === 'haara' && maalis) {
