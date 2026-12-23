@@ -1,7 +1,7 @@
 # Pilkkitutka
 
 Pilkintäsovellus puhelimen selaimeen (PWA, toimii myös ilman kenttää). Meri Kaskinen–Mikkelinsaaret (Åminne,
-Raippaluoto) sekä järvi-ikkunat Lappajärvi, Varpula ja Hirvijärvi. Sivu: https://lohirosvo.github.io/pilkkitutka/
+Raippaluoto) sekä järvi-ikkunat Lappajärvi, Varpula, Hirvijärvi ja Kyrkösjärvi. Sivu: https://lohirosvo.github.io/pilkkitutka/
 
 **Ei navigointiin.** Sovellus ei koskaan sano, että jää on turvallinen: oma mittaus ratkaisee.
 
@@ -32,7 +32,7 @@ Data haetaan valmiiksi Actionsissa, koska puhelimen selain ei saa lukea monia ra
 
 **Kartta ilman kenttää** (Hannu 29.11.2026, "päivitetään vain kahden kuukauden välein"): `hae_karttakuvat.py` hakee
 Maanmittauslaitoksen avoimesta karttakuvapalvelusta taustakartan kuvat merialueille (tasot 8–14, n. 4 m/pikseli) ja
-järville (8–15), yhteensä noin 11 900 kuvaa. Avain on vain GitHubin salaisuutena `MML_API_KEY`, ei koodissa eikä lokissa.
+järville (8–15), yhteensä noin 12 100 kuvaa. Avain on vain GitHubin salaisuutena `MML_API_KEY`, ei koodissa eikä lokissa.
 Kuormaa säästetään: vain ajastetuissa ja käsin käynnistetyissä ajoissa (ei koodin latauksissa), enintään 1 500 kuvaa ja 15 min ajossa, 0,4 s väli, kuva haetaan uudelleen
 aikaisintaan 60 vrk kuluttua, ja kuvat säilyvät ajosta toiseen (actions/cache). Kuvat julkaistaan sivulle
 (`kartta/taustakartta/z/x/y.png`, kuvaus `data/kartta.json`), ja puhelin lataa ne sieltä alueittain kortista
@@ -54,6 +54,7 @@ Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json
 - `testaa_offline_kartta.py`: lataus puhelimeen, piirto, sovelluspäivitys ja sivu ilman verkkoa service workerin kanssa
 - `testaa_seuranta.py`: seuranta (piste keskellä, kartta liikkuu), mittajana ja kartan alaosan asettelu
 - `testaa_varpula.js`, `testaa_varpula_sivu.py`: Varpulan top 3 kauden, lumen ja sään mukaan; paikat C-MAP-ruudukon vedessä; kortti ja merkit
+- `testaa_valimuisti.js`: service worker poistaa vain omat välimuistinsa (Cache Storage on yhteinen koko lohirosvo.github.io:lle)
 - `testaa_lumivaihe.py`: lumen aluevesiarvo (SYKE LumiAlue, Kyrönjoki) valerajapinnalla
 - `testaa_jaatymishavainto.py`: jäätymishavainto (koordinaatit, tallennus puhelimeen, paikka, jään kasvu nollasta)
 

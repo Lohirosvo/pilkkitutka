@@ -92,10 +92,15 @@ const hv = K.jarviSyvyys(HJ, ...keski(HJ, 2)), vv = K.jarviSyvyys(VJ, ...keski(V
 ok(hv.min === 4 && hv.max === 6 && vv.min === 2 && vv.max === 4 && HJ.anturiM === 0 && VJ.anturiM === 0, `ruudun syvyys kartan arvoin (ei tuplaanturia): Hirvijärvi ${hv.min}–${hv.max}, Varpula ${vv.min}–${vv.max}`);
 const vk = keski(VJ, 0), hvk = K.jarviSyvyys(HJ, ...vk);
 ok(hvk === null && vk[1] > 23.11, `Varpulan ruutu (${vk[0].toFixed(4)}, ${vk[1].toFixed(4)}) ei ole Hirvijärven ruudukossa`);
+// v035 Kyrkösjärvi (Matikkaraketin 25 m ruudut): luokat 1 m välein, vesiala, tunnetut paikat
+const KJ = K.puraJarvi('kyrkosjarvi', JS.kyrkosjarvi);
+ok(JSON.stringify(KJ.rajat) === '[0,1,2,3,4,5,6]' && KJ.ruutu === 25 && KJ.anturiM === 0 && Math.abs(ala(KJ) - 5.54) < 0.05, `Kyrkösjärvi ${ala(KJ).toFixed(2)} km² (Järviwiki 5,91; kartan ulkopuolelle jää rantaa), rajat ${KJ.rajat.join('/')}`);
+const kSyv = K.jarviSyvyys(KJ, 62.735055, 22.815091), kLansi = K.jarviSyvyys(KJ, 62.736637, 22.790905), kMaa = K.jarviSyvyys(KJ, 62.745, 22.83);
+ok(kSyv && kSyv.min >= 3 && kLansi && kLansi.max <= 2 && kMaa === null, `itäpenkan syvä vyö ${kSyv && kSyv.min}–${kSyv && kSyv.max} m, matala länsiranta ${kLansi && kLansi.min}–${kLansi && kLansi.max} m, penkereen takana maata`);
 let syvin = 0; for (let q = 0; q < LJ.W * LJ.H; q++) if (LJ.maski[q] && LJ.luokka[q] < 13) syvin = Math.max(syvin, LJ.luokka[q]);
 ok(LJ.rajat[syvin + 1] >= 35 && LJ.rajat[syvin] <= 38, `Lappajärven syvin luokka ${LJ.rajat[syvin]}–${LJ.rajat[syvin + 1]} m (Järviwiki 38 m)`);
 // järvien syvyyskäyrät (v007): hae_syvyys.py-muoto, tasot = luokkarajat, viivat ruudukon sisällä
-for (const [k, P, odotus] of [['hirvijarvi', HJ, [2, 4]], ['varpula', VJ, [2, 4]], ['lappajarvi', LJ, [1.5, 3, 6, 10, 15, 20, 25, 30, 35]]]) {
+for (const [k, P, odotus] of [['hirvijarvi', HJ, [2, 4]], ['varpula', VJ, [2, 4]], ['kyrkosjarvi', KJ, [1, 2, 3, 4, 5]], ['lappajarvi', LJ, [1.5, 3, 6, 10, 15, 20, 25, 30, 35]]]) {
   const S = K.puraSyvyys(JS[k].kayrat);
   const tasot = S ? S.tasot.map(t => t.syvyys) : [];
   let ulkona = 0, viivoja = 0, osuu = 0, n = 0;

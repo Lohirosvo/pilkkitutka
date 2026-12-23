@@ -25,7 +25,7 @@ js = subprocess.run(["node", "-e", "const K=require(process.argv[1]);const A=JSO
                      json.dumps([{"alue": a["alue"], "z": list(a["z"])} for a in A])], capture_output=True, text=True)
 L_js = json.loads(js.stdout)
 erot = [a["nimi"] for a, l in zip(A, L_js) if [list(t) for t in K.laatat_alueelle(a["alue"], *a["z"])] != l]
-tarkista(not erot and len(L_js) == 5, f"puhelimen ja palvelimen laattalistat samat kaikilla viidellä alueella {erot}")
+tarkista(not erot and len(L_js) == 6, f"puhelimen ja palvelimen laattalistat samat kaikilla kuudella alueella {erot}")
 
 try:
     from playwright.sync_api import sync_playwright

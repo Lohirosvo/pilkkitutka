@@ -119,7 +119,7 @@ tarkista(_kirj[:2] == [3, 6] and json.load(open(os.path.join(vm4, "index.json"))
 # 9. oikeat alueet: tarkkuus ja määrä
 A = K.alueet(); kaikki_oikeat = set()
 for x in A: kaikki_oikeat |= set(K.laatat_alueelle(x["alue"], *x["z"]))
-tarkista([(x["nimi"], x["z"]) for x in A] == [("etela", (8, 14)), ("keski", (8, 14)), ("pohjoinen", (8, 14)), ("lappajarvi", (8, 15)), ("hirvijarvi_varpula", (8, 15))]
+tarkista([(x["nimi"], x["z"]) for x in A] == [("etela", (8, 14)), ("keski", (8, 14)), ("pohjoinen", (8, 14)), ("lappajarvi", (8, 15)), ("hirvijarvi_varpula", (8, 15)), ("kyrkosjarvi", (8, 15))]
          and 11000 < len(kaikki_oikeat) < 13000, f"oikeat alueet: meri z8–14, järvet z8–15, {len(kaikki_oikeat)} eri laattaa")
 srv.shutdown()
 print("VIRHEITÄ:", virheita); sys.exit(1 if virheita else 0)
