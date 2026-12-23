@@ -1,5 +1,5 @@
 // Service workerin siivous (v1, 23.12.2026): sw.js poistaa vain omat vanhat välimuistinsa.
-// Cache Storage on yhteinen kaikille lohirosvo.github.io-sovelluksille: ennen v034:ää jokainen päivitys tyhjensi muidenkin offline-tiedostot.
+// Cache Storage on yhteinen kaikille lohirosvo.github.io-sovelluksille: ennen v035:tä jokainen päivitys tyhjensi muidenkin offline-tiedostot.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let virheita = 0; const ok = (e, t) => { console.log((e ? 'OK   ' : 'VIRHE ') + t); if (!e) virheita++; };
 const koodi = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');

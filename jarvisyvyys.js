@@ -6,7 +6,7 @@
  * pikselitasolla (4,74 m/px), Lappajärvi: johdettu 50 m ruudukosta (sijainti noin ±25 m). Arvot kartan syvyyksiä ilman anturia.
  * 12.12.2026: Hirvijärven ja Varpulan anturiM 0,25 -> 0. Hannu 29.11.2026: C-MAP-kartassa anturikorjaus on jo tehty, joten
  *   sovelluksen lisäämä 0,25 m oli tuplana. Anturi lisätään vain raakaluotainlokeihin (.slg/.sl2, luotaus.js).
- * 23.12.2026 (v034, Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): Kyrkösjärvi Hannun C-MAP Genesis -kartasta, joka oli jo luettu
+ * 23.12.2026 (v035, Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): Kyrkösjärvi Hannun C-MAP Genesis -kartasta, joka oli jo luettu
  *   Matikkarakettiin (20.12.2026, 25 m ruudut, noin ±0,4 m). Sama data, luokat 1 m välein; käyrät 1–5 m johdettu ruuduista (tasoitettu, ±25 m).
  *   Kartantekokorkeus = MML:n maastokartan pinta (Hannu 20.12.2026); luku 81,30 m on Järviwikistä [O], ei Hannun vahvistama.
  * 15 = maa; luokkaM = luokan keskisyvyys (m). Ruutu (i, j): i = (lon − lansiLon)·111320·cos(lat)/ruutu, j = (pohjoisLat − lat)·111320/ruutu.

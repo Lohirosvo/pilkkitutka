@@ -92,7 +92,7 @@ const hv = K.jarviSyvyys(HJ, ...keski(HJ, 2)), vv = K.jarviSyvyys(VJ, ...keski(V
 ok(hv.min === 4 && hv.max === 6 && vv.min === 2 && vv.max === 4 && HJ.anturiM === 0 && VJ.anturiM === 0, `ruudun syvyys kartan arvoin (ei tuplaanturia): Hirvijärvi ${hv.min}–${hv.max}, Varpula ${vv.min}–${vv.max}`);
 const vk = keski(VJ, 0), hvk = K.jarviSyvyys(HJ, ...vk);
 ok(hvk === null && vk[1] > 23.11, `Varpulan ruutu (${vk[0].toFixed(4)}, ${vk[1].toFixed(4)}) ei ole Hirvijärven ruudukossa`);
-// v034 Kyrkösjärvi (Matikkaraketin 25 m ruudut): luokat 1 m välein, vesiala, tunnetut paikat
+// v035 Kyrkösjärvi (Matikkaraketin 25 m ruudut): luokat 1 m välein, vesiala, tunnetut paikat
 const KJ = K.puraJarvi('kyrkosjarvi', JS.kyrkosjarvi);
 ok(JSON.stringify(KJ.rajat) === '[0,1,2,3,4,5,6]' && KJ.ruutu === 25 && KJ.anturiM === 0 && Math.abs(ala(KJ) - 5.54) < 0.05, `Kyrkösjärvi ${ala(KJ).toFixed(2)} km² (Järviwiki 5,91; kartan ulkopuolelle jää rantaa), rajat ${KJ.rajat.join('/')}`);
 const kSyv = K.jarviSyvyys(KJ, 62.735055, 22.815091), kLansi = K.jarviSyvyys(KJ, 62.736637, 22.790905), kMaa = K.jarviSyvyys(KJ, 62.745, 22.83);

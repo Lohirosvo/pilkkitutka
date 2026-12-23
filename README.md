@@ -56,6 +56,7 @@ Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json
 - `testaa_varpula.js`, `testaa_varpula_sivu.py`: Varpulan top 3 kauden, lumen ja sään mukaan; paikat C-MAP-ruudukon vedessä; kortti ja merkit
 - `testaa_valimuisti.js`: service worker poistaa vain omat välimuistinsa (Cache Storage on yhteinen koko lohirosvo.github.io:lle)
 - `testaa_lumivaihe.py`: lumen aluevesiarvo (SYKE LumiAlue, Kyrönjoki) valerajapinnalla
+- `testaa_jaatymishavainto.py`: jäätymishavainto (koordinaatit, tallennus puhelimeen, paikka, jään kasvu nollasta)
 
 Koodin lataus (push) → testit → haku → julkaisu. Kaatuneet testit = ei julkaisua (punainen ajo).
 Ajastetut haut eivät aja testejä, jotta data pysyy tuoreena; ne julkaisevat varaston koodin sellaisenaan, joten

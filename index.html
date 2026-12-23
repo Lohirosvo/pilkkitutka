@@ -396,10 +396,10 @@
    v025 (29.11.2026) – sijainti (asteet ja desimaaliminuutit) etusivun hätäkortissa ja aina kartalla; meripelastus 0294 1000 ja 112.
    v024 (28.11.2026) – purot (MML INSPIRE-vesistöt): viimeiset 400 m ennen rantaa ja suu, meri ja järvet, kerros Purot.
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
-   v034 (23.12.2026) – Kyrkösjärvi omaan ikkunaan (Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): syvyydet, vedenkorkeus, virtapaikat.
+   v035 (23.12.2026) – Kyrkösjärvi omaan ikkunaan (Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): syvyydet, vedenkorkeus, virtapaikat.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v034';
+const VERSIO = 'v035';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -529,6 +529,10 @@ function asetaPaikka() {
     return;
   }
   if (p === 'leiri' && ASET.leiri.lat != null) { SIJ = { lat: ASET.leiri.lat, lon: ASET.leiri.lon, nimi: 'leiri' }; return; }
+  if (String(p).startsWith('jh:')) {   // v034: jäätymishavainnon paikka
+    const jh = jaatymiset().find(x => 'jh:' + x.id === p);
+    if (jh) { SIJ = { lat: jh.lat, lon: jh.lon, nimi: jh.nimi }; return; }
+  }
   const k = pisteet().find(x => x.nimi === p) || pisteet().find(x => x.nimi === 'Åminne') || pisteet()[0];
   SIJ = { lat: k.lat, lon: k.lon, nimi: k.nimi };
 }
@@ -811,7 +815,8 @@ function korttiPaikka(c) {
     return;
   }
   const vaihtoehdot = [['gps', 'GPS – oma sijainti'], ['leiri', 'Leiri' + (ASET.leiri.lat == null ? ' (ei asetettu)' : '')]]
-    .concat(pisteet().map(p => [p.nimi, p.nimi]));
+    .concat(pisteet().map(p => [p.nimi, p.nimi]))
+    .concat(jaatymiset().map(j => ['jh:' + j.id, `${j.nimi} (jäätyi ${pvmLyhyt(j.t)})`]));
   let h = `<div class="rivi"><div><label for="paikka">Paikka</label><select id="paikka">` +
     vaihtoehdot.map(([k, n]) => `<option value="${esc(k)}" ${ASET.paikka === k ? 'selected' : ''}>${esc(n)}</option>`).join('') +
     `</select></div></div>`;
@@ -949,12 +954,16 @@ function korttiJaa(c) {
 
 function korttiKasvu(c) {
   let h = `<h2>Jään kasvu ${tasoMerkki('laskettu')}</h2>`;
-  const m = c.viimeisin;
-  if (!m) { $('k-kasvu').innerHTML = h + '<p class="hiljainen">Tarvitaan oma mittaus tästä lähistöltä (3 km).</p>'; return; }
-  if (!c.saa) { $('k-kasvu').innerHTML = h + '<p class="hiljainen">Sääennustetta ei ole.</p>'; return; }
-  // kalibrointi omista mittauksista
+  let m = c.viimeisin;
+  // v034: jäätymishavainto (0 cm) lähtönä, jos lähellä ei ole omaa mittausta tai havainto on sitä uudempi (uusi talvi)
+  const jh = jhLahella(c.p), lahtoJh = !!(jh && (!m || jh.t > m.t));
+  if (lahtoJh) m = { t: jh.t, jaa_cm: 0, jh };
+  const valmis = sisalto => { $('k-kasvu').innerHTML = sisalto + jhLomake(c); sidoJh(c); };
+  if (!m) { valmis(h + '<p class="hiljainen">Tarvitaan oma mittaus tai jäätymishavainto tästä lähistöltä (3 km).</p>'); return; }
+  if (!c.saa) { valmis(h + '<p class="hiljainen">Sääennustetta ei ole.</p>'); return; }
+  // kalibrointi omista mittauksista (ei jäätymishavainnosta lähdettäessä: mittaukset ovat silloin edelliseltä talvelta)
   let a = A_YLARAJA, kal = null, hylatty = null;
-  if (c.lampo) {
+  if (c.lampo && !lahtoJh) {
     // uusin mittauspari, jonka välillä on vähintään 2 vrk, 5 °C·vrk pakkasta ja kasvua
     for (let i = c.mittaukset.length - 1; i > 0 && !kal && !hylatty; i--) {
       for (let k = i - 1; k >= 0; k--) {
@@ -974,7 +983,7 @@ function korttiKasvu(c) {
   const hist = c.lampo ? fddPaivista(c.lampo.paivat, mittausPv, paivaAvain(c.nyt - 864e5)) : { fdd: 0, n: 0 };
   const loppu = c.saaMs[c.saaMs.length - 1];
   const rivit = [24, 48, (loppu - c.nyt) / 3600e3].filter((x, i, arr) => x > 0 && arr.indexOf(x) === i && x <= (loppu - c.nyt) / 3600e3 + 0.5);
-  h += `<p class="pieni">Lähtö: oma mittaus ${pvmKlo(m.t)} ${fi(m.jaa_cm)} cm. ` +
+  h += `<p class="pieni">Lähtö: ${m.jh ? `jäätymishavainto ${esc(m.jh.nimi)} ${pvmLyhyt(m.t)}, 0 cm (jäätyminen alkoi). Arvio on yläraja: lumi, virtaus ja avovesi hidastavat kasvua.` : `oma mittaus ${pvmKlo(m.t)} ${fi(m.jaa_cm)} cm.`} ` +
     (kal ? `Kerroin a = ${fi(kal.a, 2)} cm/√(°C·vrk) kalibroitu omista mittauksista (${pvmKlo(kal.m1.t)} → ${pvmKlo(kal.m2.t)}).`
          : `Kerroin a = ${fi(A_YLARAJA, 1)} on teoreettinen yläraja ilman lunta – todellinen kasvu on hitaampi. ` +
            (hylatty ? `Mittauspari ${pvmKlo(hylatty.m1.t)} → ${pvmKlo(hylatty.m2.t)} antaisi a = ${fi(hylatty.a, 2)}, yli teoreettisen ylärajan – ei käytetä (eri kohta, mittausvirhe tai lämpöhistorian asema eri sääolossa?).`
@@ -990,10 +999,66 @@ function korttiKasvu(c) {
   }
   h += '</table>';
   if (mittausPv < tanaan && hist.n < paiviaValilla(mittausPv, tanaan) - 1)
-    h += '<p class="pieni hiljainen">Lämpöhistoriasta puuttuu päiviä mittauksen jälkeen – arvio on vajaa.</p>';
+    h += `<p class="pieni hiljainen">Lämpöhistoriasta puuttuu päiviä ${m.jh ? 'jäätymisen' : 'mittauksen'} jälkeen – arvio on vajaa.</p>`;
   if (plusTunnit) h += `<p class="pieni">Ennusteessa ${plusTunnit} h plusasteita: silloin jää ei kasva. Heikkenemistä ei lasketa (ei luotettavaa mallia ${tasoMerkki('oletus')}).</p>`;
   h += `<p class="pieni hiljainen">Stefanin laki: jää² = jää₀² + a² × pakkasastevuorokaudet (jäätymispiste ${fi(V().tf, 1)} °C). Lämpöhistoria: ${c.lampo ? esc(c.lampo.paikka) + ' -asema, ' + fi(c.lampoKm, 0) + ' km' : 'ei saatavilla'}; ennuste HARMONIE.</p>`;
-  $('k-kasvu').innerHTML = h;
+  valmis(h);
+}
+
+// v034 (Hannu 12.12.2026: Båtskäret, "jäätyminen alkanut"): jäätymishavainnot – nimi, paikka ja päivä vain puhelimessa
+// (localStorage 'pilkki_jaatymiset'). Havainto on myös valittava paikka; jään kasvu lasketaan siitä nollasta.
+const jaatymiset = () => lueLS('pilkki_jaatymiset', []) || [];
+const pvmLyhyt = t => { const d = new Date(t); return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`; };
+function jhLahella(p) {
+  if (!p) return null;
+  return jaatymiset().filter(j => km(p.lat, p.lon, j.lat, j.lon) <= 3).sort((a, b) => b.t - a.t)[0] || null;
+}
+/** Koordinaatit tekstistä: 63°02'43.76'' N, 21°23'01.68'' E · N 62°48.110' E 23°07.755' · 63,0455 21,3838 · 63.0455, 21.3838. */
+function lueKoordinaatit(s) {
+  if (!s) return null;
+  const t = String(s).replace(/[’′]/g, "'").replace(/[″”]|''/g, '"'), luvut = [];
+  const aste = /(\d{1,3}(?:[.,]\d+)?)\s*°\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*'\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*")?)?/g;
+  let x;
+  while ((x = aste.exec(t))) luvut.push(+x[1].replace(',', '.') + (x[2] ? +x[2].replace(',', '.') / 60 : 0) + (x[3] ? +x[3].replace(',', '.') / 3600 : 0));
+  if (luvut.length < 2) {
+    const d = t.match(/(\d{1,3}[.,]\d+)\s*[,; ]\s*(\d{1,3}[.,]\d+)/);
+    if (d) luvut.splice(0, luvut.length, +d[1].replace(',', '.'), +d[2].replace(',', '.'));
+  }
+  if (luvut.length < 2) return null;
+  let [lat, lon] = luvut;
+  if (lat < 40 && lon > 40) [lat, lon] = [lon, lat];
+  return lat > 54 && lat < 71 && lon > 15 && lon < 35 ? { lat, lon } : null;
+}
+function jhLomake(c) {
+  const L = jaatymiset(), tanaan = new Date(c.nyt - new Date(c.nyt).getTimezoneOffset() * 60e3).toISOString().slice(0, 10);
+  return `<details class="jh"${L.length ? '' : ' open'}><summary class="pieni">Jäätymishavainnot (${L.length})</summary>
+    ${L.map(j => `<p class="pieni">${esc(j.nimi)} · jäätyi ${pvmLyhyt(j.t)} · ${fi(j.lat, 4)} N, ${fi(j.lon, 4)} E
+      <button class="nappi toissijainen" data-jh-poista="${j.id}" style="padding:2px 8px;min-height:0">Poista</button></p>`).join('')}
+    <div class="rivi"><div><label for="jh-nimi">Paikka</label><input id="jh-nimi" placeholder="esim. Båtskäret"></div>
+      <div><label for="jh-pvm">Jäätyi</label><input id="jh-pvm" type="date" value="${tanaan}"></div></div>
+    <label for="jh-koord">Koordinaatit (tyhjä = valittu paikka)</label><input id="jh-koord" placeholder="63°02'43.76'' N, 21°23'01.68'' E">
+    <button class="nappi" id="jh-tallenna" style="margin-top:6px">Tallenna jäätymishavainto</button>
+    <p class="pieni hiljainen" id="jh-viesti">Havainto pysyy vain tässä puhelimessa. Jään kasvu lasketaan siitä nollasta, kunnes 3 km:n säteellä on oma mittaus.</p></details>`;
+}
+function sidoJh(c) {
+  const b = $('jh-tallenna'); if (!b) return;
+  b.onclick = () => {
+    const nimi = $('jh-nimi').value.trim() || 'Jäätymishavainto', pvm = $('jh-pvm').value, ktxt = $('jh-koord').value.trim();
+    const k = ktxt ? lueKoordinaatit(ktxt) : (c.p ? { lat: c.p.lat, lon: c.p.lon } : null);
+    if (!k) { $('jh-viesti').textContent = 'Koordinaatteja ei tunnistettu. Esim. 63°02\'43.76\'\' N, 21°23\'01.68\'\' E tai 63,0455 21,3838.'; return; }
+    if (!pvm) { $('jh-viesti').textContent = 'Valitse jäätymispäivä.'; return; }
+    const uusi = { id: Date.now(), nimi, lat: k.lat, lon: k.lon, t: new Date(pvm + 'T00:00:00').getTime() };
+    kirjoitaLS('pilkki_jaatymiset', jaatymiset().concat([uusi]));
+    if (!onJarvi()) { ASET.paikka = 'jh:' + uusi.id; kirjoitaLS('pilkki_asetukset', ASET); SIJ = null; asetaPaikka(); }
+    piirra();
+  };
+  document.querySelectorAll('[data-jh-poista]').forEach(x => x.onclick = () => {
+    const id = +x.dataset.jhPoista, j = jaatymiset().find(y => y.id === id);
+    if (!j || !confirm(`Poistetaanko jäätymishavainto ${j.nimi}?`)) return;
+    kirjoitaLS('pilkki_jaatymiset', jaatymiset().filter(y => y.id !== id));
+    if (ASET.paikka === 'jh:' + id) { ASET.paikka = 'Åminne'; kirjoitaLS('pilkki_asetukset', ASET); SIJ = null; asetaPaikka(); }
+    piirra();
+  });
 }
 
 function korttiSaa(c) {
@@ -3045,7 +3110,7 @@ const ALUEET = {
   hirvijarvi: { nimi: 'Hirvijärvi', tyyppi: 'jarvi', lat: 62.8049, lon: 23.0947, kartta: { lat: 62.8049, lon: 23.0947, z: 12.5 }, syvyys: 'hirvijarvi',
     karttaTasoCm: 8870, karttaTasoNimi: 'C-MAP-kartantekokorkeus 88,70 m',
     saannostely: 'Säännöstelyväli 4,7 m (ELY); peruskartta 1983: rajat 84,14–88,84 m. Pinta-ala 15,3 km², suurin syvyys 6,5 m (ELY)' },
-  // v034: C-MAP-kartta tehty samaan korkoon kuin MML:n maastokartta (Hannu 20.12.2026). Luku 81,30 m Järviwikistä [O] – vaihda, jos kartassa on muu.
+  // v035: C-MAP-kartta tehty samaan korkoon kuin MML:n maastokartta (Hannu 20.12.2026). Luku 81,30 m Järviwikistä [O] – vaihda, jos kartassa on muu.
   // Oletus [O]: sama asteikko kuin SYKE:n asemalla 2691. Säännöstelyrajat N43+79,25 ja N43+81,25, 6,4 km², noin 6 m [T Järviwiki].
   kyrkosjarvi: { nimi: 'Kyrkösjärvi', tyyppi: 'jarvi', lat: 62.7417, lon: 22.80569, kartta: { lat: 62.7425, lon: 22.8035, z: 12.7 }, syvyys: 'kyrkosjarvi',
     karttaTasoCm: 8130, karttaTasoNimi: 'kartantekokorkeus 81,30 m (arvio)',
