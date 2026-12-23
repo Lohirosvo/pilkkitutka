@@ -45,7 +45,7 @@ try:
         s.goto(URL); s.evaluate("localStorage.clear()"); s.reload(); s.wait_for_selector("#k-briiffi li", timeout=15000); s.wait_for_timeout(500)
         v = s.evaluate("VERSIO"); tarkista(bool(v), f"sivu latautui, versio {v}")
         tyhjat = []
-        for alue in ["meri", "lappajarvi", "varpula", "hirvijarvi"]:
+        for alue in ["meri", "lappajarvi", "varpula", "hirvijarvi", "kyrkosjarvi"]:
             s.evaluate("window.scrollTo(0, 0)"); s.click(f"[data-alue={alue}]"); s.wait_for_timeout(300)
             for ruutu in ["tilanne", "jaaturva", "kartta", "raportit"]:
                 s.click(f"nav button[data-ruutu={ruutu}]"); s.wait_for_timeout(300)

@@ -62,7 +62,10 @@ const sis = R.reittiVaarat({ lat: paa.keski[0], lon: paa.keski[1] }, { lat: 62.8
 ok(sis[0].alussa === true, 'lähtöpiste vaara-alueen sisällä tunnistetaan');
 const om = R.reittiVaarat({ lat: 62.95, lon: 21.30 }, { lat: 62.95, lon: 21.32 }, [], [{ lat: 62.9505, lon: 21.31, nimi: 'Oma railo' }], [{ a: [62.949, 21.305], b: [62.951, 21.305], nimi: 'Kapea salmi' }]);
 ok(om.length === 2 && om.some(x => x.laji === 'piste' && x.d === 0) && om.some(x => x.laji === 'salmi'), 'oma vaarapiste (100 m) ja mitatun salmen ylitys');
-ok(VA.alueet.length === 51 && VA.alueet.filter(a => a.lahde === 'aminne').length === 29 && VA.alueet.filter(a => a.lahde === 'hannu').length === 2 && VA.lahtopaikat.length === 4 && VA.ilmanSijaintia.length === 17 && VA.ilmanSijaintia.every(x => !x.keski && !x.reuna), 'vaarat.js v4: 20 + 29 + 2 (Hannu) kohdistettua aluetta, 4 lähtöpaikkaa, 17 ilman sijaintia');
+// v5 Kyrkösjärvi: reitti Kurkun yli ja Puutosenlahdelle osuu virta-alueeseen, Rengonselän poikki länteen ei
+const kV = VA.alueet.filter(a => a.alue === 'kyrkosjarvi'), yliK = R.reittiVaarat({ lat: 62.7517, lon: 22.806 }, { lat: 62.7517, lon: 22.8135 }, VA.alueet, [], []), lansiK = R.reittiVaarat({ lat: 62.7415, lon: 22.786 }, { lat: 62.735, lon: 22.800 }, VA.alueet, [], []);
+ok(kV.length === 4 && kV.every(a => VA.lahteet[a.lahde] && a.reuna.length > 8) && yliK.some(x => x.d === 0 && /Kurkku/.test(x.nimi)) && !lansiK.length, `Kyrkösjärvi: ${kV.length} virta-aluetta, Kurkun ylitys osuu (${yliK.map(x => x.nimi).join('; ')}), länsipuoli vapaa`);
+ok(VA.alueet.length === 55 && VA.alueet.filter(a => a.lahde === 'aminne').length === 29 && VA.alueet.filter(a => a.lahde === 'hannu').length === 2 && VA.lahtopaikat.length === 4 && VA.ilmanSijaintia.length === 19 && VA.ilmanSijaintia.every(x => !x.keski && !x.reuna), 'vaarat.js v4: 20 + 29 + 2 (Hannu) kohdistettua aluetta, 4 lähtöpaikkaa, 17 ilman sijaintia');
 // Åminne: Hannun kolme GPS-pistettä osuvat alueiden lähelle (luiska on sataman vaara-alueen reunalla)
 const dms = (d, m, x) => d + m / 60 + x / 3600, luiska = { lat: dms(62, 58, 28.50), lon: dms(21, 29, 5.22) };
 const sat = VA.alueet.find(a => a.nimi === 'Åminnen sataman edusta');

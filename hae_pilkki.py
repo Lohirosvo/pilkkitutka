@@ -89,6 +89,8 @@ JARVET = [
     {"tunnus": "lappajarvi", "nimi": "Lappajärvi", "lat": 63.15651, "lon": 23.6699, "syke_id": 2324, "haku": "Lappajärvi"},
     {"tunnus": "varpula", "nimi": "Varpulan tekojärvi", "lat": 62.7992, "lon": 23.1386, "syke_id": None, "haku": "Varpula"},
     {"tunnus": "hirvijarvi", "nimi": "Hirvijärven tekojärvi", "lat": 62.8049, "lon": 23.0947, "syke_id": 2312, "haku": "Hirvijärvi"},
+    # v034 (Hannu 23.12.2026): asema 2691 (4200410) Matikkaraketin toimivasta hausta [T]
+    {"tunnus": "kyrkosjarvi", "nimi": "Kyrkösjärven tekojärvi", "lat": 62.7417, "lon": 22.80569, "syke_id": 2691, "haku": "Kyrkösjärvi"},
 ]
 JARVI_HISTORIA_VUODET = 6
 JARVI_HISTORIA_UUSINTA_VRK = 30
@@ -104,6 +106,8 @@ PURO_JARVI_ALUEET = [
     {"nimi": "lappajarvi", "otsikko": "Lappajärvi", "alue": {"lat_min": 63.035, "lat_max": 63.275, "lon_min": 23.52, "lon_max": 23.82}},
     {"nimi": "hirvijarvi_varpula", "otsikko": "Hirvijärvi ja Varpula",
      "alue": {"lat_min": 62.755, "lat_max": 62.852, "lon_min": 23.02, "lon_max": 23.20}},
+    # v034: ruudukko 62,715–62,771 / 22,779–22,828 + noin 1 km. Sama alue hakee myös kartan ilman kenttää (hae_karttakuvat.py).
+    {"nimi": "kyrkosjarvi", "otsikko": "Kyrkösjärvi", "alue": {"lat_min": 62.706, "lat_max": 62.780, "lon_min": 22.759, "lon_max": 22.848}},
 ]
 
 SAA_PARAMS = "Temperature,WindSpeedMS,WindGust,WindDirection,PrecipitationAmount,TotalCloudCover,Pressure,RadiationGlobal"

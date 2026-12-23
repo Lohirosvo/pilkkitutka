@@ -13,10 +13,10 @@ def tarkista(e, v):
 nyt = dt.datetime(2026, 11, 24, 6, 0, tzinfo=dt.timezone.utc)
 # synteettinen sarja: 2020-01-01 -> eilen, kesä korkea (asteikko 500 + 100), talvi laskee
 def arvo(d, pid):
-    pohja = {2324: 6940, 2312: 520, 77: 300}[pid]
+    pohja = {2324: 6940, 2312: 520, 77: 300, 2691: 8060}[pid]
     doy = d.timetuple().tm_yday
     return pohja + (100 if 166 <= doy <= 243 else 0) - (40 if doy > 300 else 0) + (d.year - 2020)
-SARJA = {pid: [(dt.date(2020, 1, 1) + dt.timedelta(days=i)) for i in range((dt.date(2026, 11, 23) - dt.date(2020, 1, 1)).days + 1)] for pid in (2324, 2312, 77)}
+SARJA = {pid: [(dt.date(2020, 1, 1) + dt.timedelta(days=i)) for i in range((dt.date(2026, 11, 23) - dt.date(2020, 1, 1)).days + 1)] for pid in (2324, 2312, 77, 2691)}
 kutsut = []
 def vale(polku, params=None):
     kutsut.append((polku, dict(params or {})))
@@ -25,6 +25,7 @@ def vale(polku, params=None):
         f = p["$filter"]
         if "Paikka_Id eq 2324" in f: return {"value": [{"Paikka_Id": 2324, "Nimi": "Lappajärvi, Karvala", "Tila_Id": 1}]}
         if "Paikka_Id eq 2312" in f: return {"value": [{"Paikka_Id": 2312, "Nimi": "Hirvijärven tekojärvi", "Tila_Id": 1}]}
+        if "Paikka_Id eq 2691" in f: return {"value": [{"Paikka_Id": 2691, "Nimi": "Kyrkösjärven tekojärvi", "Tila_Id": 1}]}
         if "Varpula" in f: return {"value": [{"Paikka_Id": 55, "Nimi": "Varpula, vanha", "Tila_Id": 2}, {"Paikka_Id": 77, "Nimi": "Varpulan tekojärvi", "Tila_Id": 1}]}
         return {"value": []}
     if polku.startswith("VedenkTasoTieto"):
@@ -41,8 +42,9 @@ def vale(polku, params=None):
     raise RuntimeError("tuntematon " + polku)
 hp.syke_json = vale
 r = hp.hae_jarvet(nyt, None)
-L, V, H = r
+L, V, H, KY = r
 tarkista(L["asema"]["id"] == 2324 and V["asema"]["id"] == 77 and H["asema"]["id"] == 2312, "asemat: tunnetut id:t ja Varpula nimellä (aktiivinen tekojärvi)")
+tarkista(KY["tunnus"] == "kyrkosjarvi" and KY["asema"]["id"] == 2691 and KY["paivat"][-1][1] == 8060 - 40 + 6 and KY["historia"]["kesa_med_cm"], f"Kyrkösjärvi: asema 2691, viimeisin {KY['paivat'][-1]}")
 tarkista(L["tasokorjaus_cm"] == 13 and H["tasokorjaus_cm"] is None and H["tasokorjaus_n2000_cm"] == 52 and "N2000" in H["tasotieto"], "tasokorjaus N60 ja N2000 (myös value-lista), raakavastaus talteen")
 tarkista(L["asema"]["kentat"]["Nimi"] == "Lappajärvi, Karvala", "aseman kentät talteen")
 tarkista(len(L["paivat"]) >= 119 and L["paivat"][-1][0] == "2026-11-23", f"tuoreet 120 vrk: {len(L['paivat'])} vrk, viimeisin {L['paivat'][-1]}")

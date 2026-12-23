@@ -1,8 +1,11 @@
-// Pilkkitutka – service worker v033
+// Pilkkitutka – service worker v034
 // Verkko ensin, välimuisti varalla: jäällä ilman kenttää näkyy viimeksi haettu sivu ja data.
 // v027: karttakuvat (kartta/taustakartta/…) omassa välimuistissa KARTTA, välimuisti ensin. Sitä ei tyhjennetä päivityksessä,
 //       koska puhelimeen ladattu kartta (satoja megatavuja) halutaan säilyttää. Poisto: sovelluksen "Kartta ilman kenttää" -kortti.
-const VERSIO = 'pilkkitutka-v033';
+// v034 (23.12.2026): poistetaan vain omat pilkkitutka-alkuiset välimuistit. Cache Storage on yhteinen koko lohirosvo.github.io:lle:
+//       aiemmin jokainen päivitys poisti myös uistelututkan, merilohitutkan ja muiden sovellusten offline-tiedostot.
+const ETULIITE = 'pilkkitutka-';
+const VERSIO = 'pilkkitutka-v034';
 const KARTTA = 'pilkkitutka-kartta-v1';
 const KUORI = ['./', './index.html', './kartta.js', './tilanne.js', './luotaus.js', './retki.js', './vaarat.js', './jarvisyvyys.js', './varpula.js'];
 
@@ -13,7 +16,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(avaimet =>
-    Promise.all(avaimet.filter(k => k !== VERSIO && k !== KARTTA).map(k => caches.delete(k)))));
+    Promise.all(avaimet.filter(k => k.startsWith(ETULIITE) && k !== VERSIO && k !== KARTTA).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 
