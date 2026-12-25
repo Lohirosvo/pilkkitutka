@@ -397,9 +397,10 @@
    v024 (28.11.2026) – purot (MML INSPIRE-vesistöt): viimeiset 400 m ennen rantaa ja suu, meri ja järvet, kerros Purot.
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    v035 (23.12.2026) – Kyrkösjärvi omaan ikkunaan (Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): syvyydet, vedenkorkeus, virtapaikat.
+   v036 (25.12.2026) – Malax Navigationsklubbin virtapaikkakartta: 4 uutta virtapaikkaa, Malskärshålet koko pituudeltaan, nimet kartasta (vaarat.js v6).
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v035';
+const VERSIO = 'v036';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -3039,7 +3040,7 @@ function korttiKerrokset() {
     if (meri && k.virta) osat.push(V ? 'virta: malli, 3 h välein' : VESI_TILA === 'lataa' ? 'virta: ladataan…' : 'virtausdataa ei ole');
     if (k.tuuli) osat.push('tuuli: HARMONIE-pisteet');
     if (k.vaylat) osat.push('väylät: Väylävirasto');
-    if (k.vaarat !== false) osat.push('virtapaikat: Petolahden infotaulu 2021 ja Åminne–Stenskärsfjärdenin kartta (muualla ei omia merkintöjä)');
+    if (k.vaarat !== false) osat.push('virtapaikat: Petolahden infotaulu 2021, Åminne–Stenskärsfjärdenin kartta ja Malax Navigationsklubb (muualla ei omia merkintöjä)');
     if (k.hazor !== false) osat.push(KARTTA && KARTTA.hazorTila && KARTTA.hazorTila.virhe && !KARTTA.hazorTila.ok ? 'heikot jäät: hazor.iki.fi ei vastaa (verkko?)'
       : 'heikot jäät ja rännit: Tommi Lahtonen, hazor.iki.fi (Sentinel-1/-2, Landsat), käytetty luvalla');
     const e = $('kerros-lahde'); if (e) e.textContent = osat.join(' · ');
