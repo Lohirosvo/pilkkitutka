@@ -65,7 +65,10 @@ ok(om.length === 2 && om.some(x => x.laji === 'piste' && x.d === 0) && om.some(x
 // v5 Kyrkösjärvi: reitti Kurkun yli ja Puutosenlahdelle osuu virta-alueeseen, Rengonselän poikki länteen ei
 const kV = VA.alueet.filter(a => a.alue === 'kyrkosjarvi'), yliK = R.reittiVaarat({ lat: 62.7517, lon: 22.806 }, { lat: 62.7517, lon: 22.8135 }, VA.alueet, [], []), lansiK = R.reittiVaarat({ lat: 62.7415, lon: 22.786 }, { lat: 62.735, lon: 22.800 }, VA.alueet, [], []);
 ok(kV.length === 4 && kV.every(a => VA.lahteet[a.lahde] && a.reuna.length > 8) && yliK.some(x => x.d === 0 && /Kurkku/.test(x.nimi)) && !lansiK.length, `Kyrkösjärvi: ${kV.length} virta-aluetta, Kurkun ylitys osuu (${yliK.map(x => x.nimi).join('; ')}), länsipuoli vapaa`);
-ok(VA.alueet.length === 55 && VA.alueet.filter(a => a.lahde === 'aminne').length === 29 && VA.alueet.filter(a => a.lahde === 'hannu').length === 2 && VA.lahtopaikat.length === 4 && VA.ilmanSijaintia.length === 19 && VA.ilmanSijaintia.every(x => !x.keski && !x.reuna), 'vaarat.js v4: 20 + 29 + 2 (Hannu) kohdistettua aluetta, 4 lähtöpaikkaa, 17 ilman sijaintia');
+ok(VA.alueet.length === 59 && VA.alueet.filter(a => a.lahde === 'malax').length === 4 && VA.alueet.filter(a => a.lahde === 'aminne').length === 29 && VA.alueet.filter(a => a.lahde === 'hannu').length === 2 && VA.lahtopaikat.length === 4 && VA.ilmanSijaintia.length === 19 && VA.ilmanSijaintia.every(x => !x.keski && !x.reuna), 'vaarat.js v6: 20 + 29 + 4 (Malax) + 2 (Hannu) + 4 (Kyrkösjärvi) kohdistettua aluetta, 4 lähtöpaikkaa, 19 ilman sijaintia');
+// v6 Malskärshålet koko pituudeltaan: Sillgrundin ja Algrundetin välin ylitys osuu (v5:ssä alue loppui noin kilometrin luoteeseen)
+const yliM = R.reittiVaarat({ lat: 62.9990, lon: 21.3170 }, { lat: 63.0035, lon: 21.3270 }, VA.alueet, [], []);
+ok(yliM.some(x => x.d === 0 && /Malskärshålet/.test(x.nimi)), `Sillgrund -> Algrundet: reitti osuu Malskärshåletiin (${yliM.map(x => x.nimi + ' ' + Math.round(x.d) + ' m').join('; ') || 'ei mitään'})`);
 // Åminne: Hannun kolme GPS-pistettä osuvat alueiden lähelle (luiska on sataman vaara-alueen reunalla)
 const dms = (d, m, x) => d + m / 60 + x / 3600, luiska = { lat: dms(62, 58, 28.50), lon: dms(21, 29, 5.22) };
 const sat = VA.alueet.find(a => a.nimi === 'Åminnen sataman edusta');
