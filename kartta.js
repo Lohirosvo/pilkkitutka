@@ -458,6 +458,7 @@
       this.purot = [];             // puraPurot-tulokset alueittain (v012)
       this.omat = null;            // v013: { polku, alueet: [{ alue, zmin, zmax, rajat }] } – oma taustakartta (MML)
       this.omatLaatat = new Map();
+      this.vertailu = []; this.vertailuLahto = null;   // v037: [{ k: 'A', nro, lat, lon, osuu }] ja lähtöpiste { lat, lon }
       this.vinkit = [];            // v015: Varpulan top 3 -arvaus [{ tunnus, tapa, lat, lon, … }]
       this.salmet = []; this.salmiVirtaFn = null; this.salmiLuonnos = null; this.vainNapautus = false;
       this.vaarat = [];            // vaarat.js: { id, nimi, reuna: [[lat, lon], ...], keski }
@@ -538,6 +539,7 @@
       this._leiri();
       if (this.kerrokset.vinkit !== false) this._vinkit();
       this._pisteet();
+      this._vertailu();
       this._luonnos();
       this._gps();
     }
@@ -1102,6 +1104,27 @@
         g.restore();
       }
     }
+    /** Vertailtavat paikat: neula, jonka kärki on paikassa (kelta-musta, erottuu ahvenen vihreästä A-pallosta), ja linnuntieviiva lähdöstä.
+     *  Punainen viiva ja kehys: reitti tai paikka osuu merkittyyn virtapaikkaan. */
+    _vertailu() {
+      const g = this.g, L = this.vertailuLahto;
+      g.save();
+      if (L) for (const p of this.vertailu) {
+        const [x0, y0] = this.ruutu(L.lat, L.lon), [x, y] = this.ruutu(p.lat, p.lon);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x, y);
+        g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,0.75)'; g.setLineDash([]); g.stroke();
+        g.lineWidth = 2; g.strokeStyle = p.osuu ? '#c62828' : '#37474f'; g.setLineDash([7, 5]); g.stroke();
+      }
+      g.setLineDash([]); g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const p of this.vertailu) {
+        const [x, y] = this.ruutu(p.lat, p.lon), cy = y - 21, r = 14;
+        if (x < -40 || y < -10 || x > this.w + 40 || y > this.h + 50) continue;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x - 9, cy + 10); g.arc(x, cy, r, Math.PI * 0.75, Math.PI * 0.25); g.closePath();
+        g.fillStyle = '#ffd600'; g.fill(); g.lineWidth = p.osuu ? 3 : 2; g.strokeStyle = p.osuu ? '#c62828' : '#212121'; g.stroke();
+        g.fillStyle = '#111'; g.font = '800 16px system-ui, sans-serif'; g.fillText(p.k, x, cy + 0.5);
+      }
+      g.restore();
+    }
     _leiri() {
       if (!this.leiri || this.leiri.lat == null) return;
       const [x, y] = this.ruutu(this.leiri.lat, this.leiri.lon);
@@ -1120,6 +1143,11 @@
     /** Lähin kohde ruudun pisteestä: piste (26 px) ennen pysähdystä (22 px). */
     osuma(x, y) {
       let paras = null;
+      for (const p of this.vertailu) {   // neulan pää on 21 px paikan yläpuolella
+        const [px, py] = this.ruutu(p.lat, p.lon), d = Math.hypot(px - x, py - 21 - y);
+        if (d <= 20 && (!paras || d < paras.d)) paras = { laji: 'vertailu', kohde: p, d };
+      }
+      if (paras) return paras;
       for (const p of this.pisteet) {
         const [px, py] = this.ruutu(p.lat, p.lon), d = Math.hypot(px - x, py - y);
         if (d <= 26 && (!paras || d < paras.d)) paras = { laji: 'piste', kohde: p, d };

@@ -276,6 +276,23 @@
   .salmityokalu .rivi { flex-wrap: nowrap; gap: 6px; margin-top: 4px; }
   .salmityokalu .nappi { min-height: 44px; padding: 4px 8px; font-size: 16px; }
   button.linkki { background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--jaa); text-decoration: underline; text-align: left; }
+  /* v037 kolmen paikan vertailu: rivin otsikko omana rivinään, jotta kolme saraketta mahtuu puhelimeen */
+  .vt { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 8px; margin: 8px 0; font-size: 14px; line-height: 1.3; }
+  .vt-paa { padding: 4px 0 6px; border-top: 4px solid var(--korostus); text-align: center; }
+  .vt-paa.osuu { border-top-color: var(--punainen); }
+  .vt-nimi { background: none; border: 0; font: inherit; font-size: 18px; font-weight: 800; color: var(--teksti); min-height: 44px; width: 100%; padding: 2px; }
+  .vt-neula { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: #ffd600; color: #111; border: 2px solid #212121; }
+  .vt-nuolet { display: flex; gap: 4px; }
+  .vt-nuolet button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--kortti-reuna); background: var(--toissijainen); color: var(--jaa); font: inherit; font-size: 16px; padding: 0; }
+  .vt-nuolet button:disabled { opacity: .3; }
+  .vt-otsikko { grid-column: 1 / -1; border-top: 1px solid var(--raja); padding: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--hiljainen); }
+  .vt-solu { padding: 2px 0 8px; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+  .vt-solu .hiljainen { font-size: 13px; }
+  .vt-iso { font-size: 17px; }
+  .vt-punainen { color: var(--punainen); font-weight: 800; }
+  .vt-keltainen { color: var(--keltainen); }
+  .vt-solu .vt-punainen, .vt-solu .vt-keltainen { font-size: 13px; }
+  .vt-huom { margin: 4px 0; padding-left: 18px; }
   /* alueet ja kokonäyttö (v006) */
   .aluevalitsin { margin: 0; padding: 6px 10px 2px; background: var(--nav); }
   .aluevalitsin button { min-height: 38px; font-size: 14px; padding: 2px 4px; }
@@ -345,6 +362,7 @@
       <div class="karttapaneeli" id="karttapaneeli" hidden></div>
       <div class="salmityokalu" id="salmityokalu" hidden></div>
     </div>
+    <div class="kortti" id="k-vertailu"></div>
     <div class="kortti kerrokset" id="k-kerrokset"></div>
     <div class="kortti" id="k-varpula" hidden></div>
     <div class="kortti" id="k-luotaus"></div>
@@ -386,6 +404,7 @@
 <script src="tilanne.js"></script>
 <script src="luotaus.js"></script>
 <script src="retki.js"></script>
+<script src="vertailu.js"></script>
 <script src="vaarat.js"></script>
 <script src="varpula.js"></script>
 <script>
@@ -398,9 +417,10 @@
    v023 (28.11.2026) – teemat Erämaa, Neon (tummat) ja Kuura (vaalea) Perus- ja Aurinko-teeman rinnalle; Raportit › Ulkoasu.
    v035 (23.12.2026) – Kyrkösjärvi omaan ikkunaan (Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): syvyydet, vedenkorkeus, virtapaikat.
    v036 (25.12.2026) – Malax Navigationsklubbin virtapaikkakartta: 4 uutta virtapaikkaa, Malskärshålet koko pituudeltaan, nimet kartasta (vaarat.js v6).
+   v037 (26.12.2026) – kolmen paikan vertailu kartalla (vertailu.js): syvyys, matka, kulkuaika, virtaus, virtapaikat; järjestys tiedolla tai käsin.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v036';
+const VERSIO = 'v037';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -1294,7 +1314,7 @@ function korttiMittaukset() {
   });
   $('vie').onclick = () => {
     tallennaJalki(true);
-    const blob = new Blob([JSON.stringify({ sovellus: 'pilkkitutka', versio: VERSIO, mittaukset: MITTAUKSET, pisteet: PISTEET, jalki: JALKI, reiat: REIAT, salmet: SALMET, luotauspaikat: LPAIKAT, ottilista: OTTILISTA })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ sovellus: 'pilkkitutka', versio: VERSIO, mittaukset: MITTAUKSET, pisteet: PISTEET, jalki: JALKI, reiat: REIAT, salmet: SALMET, luotauspaikat: LPAIKAT, ottilista: OTTILISTA, vertailu: VERTAILU })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `pilkkitutka_varmuuskopio_${paivaAvain(Date.now())}.json`;
     document.body.appendChild(a); a.click(); a.remove();
@@ -1325,6 +1345,8 @@ function korttiMittaukset() {
       const oIdt = new Set(OTTILISTA.map(x => x.id).concat(PISTEET.map(x => x.ottiId).filter(Boolean))); let no = 0;
       for (const x of (d.ottilista || [])) if (x && x.id && x.nimi && !oIdt.has(x.id)) { OTTILISTA.push(x); no++; }
       if (no) tallennaOttilista();
+      for (const k of Object.keys(ALUEET)) { const u = PV.siivoa((d.vertailu || {})[k]); if (Object.keys(u.p).length && !Object.keys(PV.siivoa(VERTAILU[k]).p).length) VERTAILU[k] = u; }   // vain tyhjään vertailuun
+      kirjoitaLS('pilkki_vertailu', VERTAILU);
       alert(`Tuotu ${n} mittausta, ${np} pistettä, ${nr} reikää, ${ns} salmea, ${nl} pilkkipaikkaa, ${no} sijoittamatonta ottipaikkaa ja ${nj} jäljen pistettä.`); piirra(); paivitaJalkiTila();
     } catch (err) { alert('Tiedostoa ei voitu lukea: ' + err.message); }
   };
@@ -1608,6 +1630,7 @@ function uusiSijainti(pos) {
   }
   if (KARTTA) { KARTTA.gps = GPS; aloitaSeuranta(); if (KARTTA.seuraa) KARTTA.seuraaSijaintia(GPS.lat, GPS.lon); else KARTTA.piirra(); }
   paivitaJalkiTila(); paivitaKoordinaatit();
+  try { vtGps(); } catch (e) { console.error('vertailu', e); }
   const ak = aktiivinenReika();
   if ((ak ? ak.id : null) !== (KARTTA ? KARTTA.aktiivinenId : uusiSijainti.edAk)) { uusiSijainti.edAk = ak ? ak.id : null; korttiReika(); }
 }
@@ -1651,6 +1674,7 @@ function paivitaKarttaTila() {
   const el = $('karttatila'); if (!el || !KARTTA) return;
   const osat = [];
   if (ASET.jalkiPaalla) osat.push('<span style="color:#c2185b">● jälki tallentuu</span>');
+  if (VT_PIIRTO) osat.push(`<span style="color:var(--korostus)">napauta ${VT_PIIRTO === 'L' ? 'lähtöpaikka' : 'paikka ' + VT_PIIRTO}</span>`);
   if (SALMI_PIIRTO) osat.push('<span style="color:var(--korostus)">≈ salmen mittaus: napauta karttaa</span>');
   if (LPAIKKA_PIIRTO) osat.push('<span style="color:var(--korostus)">napauta pilkkipaikan keskikohta</span>');
   if (OTTI_PIIRTO) osat.push(`<span style="color:var(--korostus)">napauta sijainti: ${esc(OTTI_PIIRTO.nimi)}</span>`);
@@ -1683,14 +1707,20 @@ function lataaSyvyydet() {
     if (!s || !s.polku || !s.alue || SYV_TILA.has(s.nimi)) continue;
     const a = s.alue;
     if (a.lat_max < A.lat_min || a.lat_min > A.lat_max || a.lon_max < A.lon_min || a.lon_min > A.lon_max) continue;
-    SYV_TILA.set(s.nimi, 'lataa');
-    fetch(s.polku).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))).then(j => {
-      const pura = PK.puraSyvyys(j);
-      if (!pura) throw new Error('tuntematon muoto');
-      KARTTA.syvyys.push(pura); SYV_TILA.set(s.nimi, 'ok'); KARTTA.piirra(); paivitaKarttaTila();
-    }).catch(() => { SYV_TILA.set(s.nimi, 'virhe'); paivitaKarttaTila(); setTimeout(() => SYV_TILA.delete(s.nimi), 60000); });
+    lataaSyvyysAlue(s);
   }
   paivitaKarttaTila();
+}
+/** Yhden alueen käyrät (v037: myös vertailtavan paikan alue, vaikka se ei ole näkyvissä). */
+function lataaSyvyysAlue(s) {
+  if (!KARTTA || SYV_TILA.has(s.nimi)) return;
+  SYV_TILA.set(s.nimi, 'lataa');
+  const valmis = () => { paivitaKarttaTila(); try { korttiVertailu(); } catch (e) { console.error('vertailu', e); } };
+  fetch(s.polku).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))).then(j => {
+    const pura = PK.puraSyvyys(j);
+    if (!pura) throw new Error('tuntematon muoto');
+    pura.alueNimi = s.nimi; KARTTA.syvyys.push(pura); SYV_TILA.set(s.nimi, 'ok'); KARTTA.piirra(); valmis();
+  }).catch(() => { SYV_TILA.set(s.nimi, 'virhe'); valmis(); setTimeout(() => SYV_TILA.delete(s.nimi), 60000); });
 }
 let nakymaAjastin = null;
 function tallennaNakyma() {
@@ -1739,6 +1769,7 @@ function naytaKohde(os) {
   if (os.laji === 'salmi') { naytaSalmi(os.kohde); return; }
   if (os.laji === 'vaara') { naytaVaara(os.kohde); return; }
   if (os.laji === 'vinkki') { naytaVinkki(os.kohde); return; }
+  if (os.laji === 'vertailu') { naytaVertailuPaikka(os.kohde.k); return; }
   if (os.laji === 'merkki') {
     el.innerHTML = `<b>${esc(PK.merkkiKuvaus(os.kohde))}</b><p class="pieni hiljainen" style="margin:6px 0">Väylävirasto, vesiväyläaineisto. Ei navigointiin.</p>
       <div class="rivi"><button class="nappi toissijainen" id="kohde-sulje">Sulje</button></div>`;
@@ -1778,6 +1809,7 @@ function avaaKartta() {
     KARTTA.vaarat = (window.PILKKI_VAARAT && window.PILKKI_VAARAT.alueet) || [];
     KARTTA.onMuutos = () => { lataaSyvyydet(); lataaVaylat(); lataaPurot(); paivitaKarttaTila(); tallennaNakyma(); paivitaAttr(); paivitaMittajana(); };
     KARTTA.onTap = (os, lat, lon) => {
+      if (VT_PIIRTO) return vtNapautus(lat, lon);
       if (SALMI_PIIRTO) return salmiNapautus(lat, lon);
       if (OTTI_PIIRTO) return ottiNapautus(lat, lon);
       if (LPAIKKA_PIIRTO) return lpaikkaNapautus(lat, lon);
@@ -1787,7 +1819,7 @@ function avaaKartta() {
       else naytaKohde(os);
     };
     ANIM = new PK.VirtaAnimaatio(KARTTA, $('kartta-virta'));
-    KARTTA.onLongPress = (lat, lon) => { if (SALMI_PIIRTO || LPAIKKA_PIIRTO || OTTI_PIIRTO) return; KARTTA.valittu = null; avaaPisteDialogi({ lat, lon }); };
+    KARTTA.onLongPress = (lat, lon) => { if (SALMI_PIIRTO || LPAIKKA_PIIRTO || OTTI_PIIRTO || VT_PIIRTO) return; KARTTA.valittu = null; avaaPisteDialogi({ lat, lon }); };
     $('k-plus').onclick = () => KARTTA.zoomaa(2);
     $('k-koko').onclick = () => kokonaytto();
     $('k-kerrosnappi').onclick = () => document.body.classList.toggle('kerrokset-auki');
@@ -1812,6 +1844,7 @@ function avaaKartta() {
   if (onJarvi()) lataaJarviSyvyys();
   alustaLuotaukset().then(paivitaLpaikat);
   korttiOttilista();
+  korttiVertailu();
   korttiReika();
   KARTTA.koko(); lataaSyvyydet(); paivitaJalkiTila();
 }
@@ -1866,7 +1899,7 @@ async function lataaVesi() {
     VESI = await r.json(); VESI_TILA = 'ok';
   } catch (e) { VESI_TILA = 'virhe'; VESI_AVAIN = null; }
   if (KARTTA) { KARTTA.vesi = VESI; KARTTA.piirra(); }
-  try { piirraTilanne(konteksti()); korttiKerrokset(); } catch (e) { console.error('tilanne', e); }
+  try { piirraTilanne(konteksti()); korttiKerrokset(); korttiVertailu(); } catch (e) { console.error('tilanne', e); }
   paivitaAnimaatio();
   paivitaKarttaTila();
 }
@@ -1889,7 +1922,7 @@ function vesiPisteessa(p, maxKm = 8) {
   if (V && V.u && V.u.length) {
     const r = PT.lahinRuutu(V.lat, V.lon, V.u[0][0], p, maxKm);
     if (r) {
-      out.virtaKm = r.d;
+      out.virtaKm = r.d; out.virtaRuutu = r.y + ',' + r.x;
       out.virta = V.tasot_m.map((taso, k) => ({ taso, sarja: V.ajat.map((a, i) => ({ t: Date.parse(a),
         vek: PT.virtausVektori(V.u[k][i][r.y][r.x], V.v[k][i][r.y][r.x]) })) }));
     }
@@ -1994,6 +2027,7 @@ function salmiTeksti(v) {
 function aloitaSalmi() {
   if (NAKYVA !== 'kartta') vaihdaRuutu('kartta');
   if (!KARTTA) return;
+  if (VT_PIIRTO) lopetaVt();
   suljePaneeli();
   SALMI_PIIRTO = { a: null, b: null, lahti: [] };
   KARTTA.vainNapautus = true; KARTTA.salmiLuonnos = SALMI_PIIRTO; KARTTA.seuraa = false;
@@ -3162,7 +3196,7 @@ function lataaJarviSyvyys() {
       const S = PK.puraSyvyys(j.kayrat);   // käyrät samaan kerrokseen kuin meren Traficom-käyrät; arvoihin anturi kuten ruuduissa
       if (S) { S.jarvi = k; for (const t of S.tasot) t.syvyys = Math.round((t.syvyys + P.anturiM) * 10) / 10; KARTTA.syvyys.push(S); }
     }
-    KARTTA.piirra(); try { korttiKerrokset(); } catch (e) { console.error(e); }
+    KARTTA.piirra(); try { korttiKerrokset(); korttiVertailu(); } catch (e) { console.error(e); }
   };
   if (window.PILKKI_JARVISYVYYS) return kayta();
   if (JARVI_SYV_TILA) return;
@@ -3181,6 +3215,7 @@ function vaihdaAlue(k) {
   if (!ALUEET[k] || k === ASET.alue) return;
   if (KARTTA) ASET.nakymat[ASET.alue] = { lat: +KARTTA.lat.toFixed(5), lon: +KARTTA.lon.toFixed(5), z: +KARTTA.z.toFixed(2) };
   if (SALMI_PIIRTO) lopetaSalmiPiirto();
+  if (VT_PIIRTO) lopetaVt();
   ASET.alue = k; kirjoitaLS('pilkki_asetukset', ASET);
   SIJ = null; asetaPaikka(); korttiAlue();
   if (KARTTA) {
@@ -3496,7 +3531,7 @@ async function paivitaLpaikat() {
     const nakyvat = new Set(LPAIKAT.filter(P => P.alue === ASET.alue).map(P => P.id));
     KARTTA.syvyys = KARTTA.syvyys.filter(S => !S.oma).concat([...LPAIKKA_TULOS.entries()].filter(([id]) => nakyvat.has(id)).map(([, t]) => t.S));
     KARTTA.piirra();
-    if (muuttui) korttiLuotaus();
+    if (muuttui) { korttiLuotaus(); korttiVertailu(); }
   } catch (e) { console.error(e); LUOTAUS_TILA = 'Käyrien laskenta epäonnistui: ' + e.message; korttiLuotaus(); }
   finally { LPAIKKA_KAYNNISSA = false; }
 }
@@ -3517,7 +3552,7 @@ function lpaikkaRivi(lat, lon) {
 function aloitaLpaikka() {
   if (NAKYVA !== 'kartta') vaihdaRuutu('kartta');
   if (!KARTTA) return;
-  if (SALMI_PIIRTO) lopetaSalmiPiirto();
+  if (SALMI_PIIRTO) lopetaSalmiPiirto(); if (VT_PIIRTO) lopetaVt();
   suljePaneeli(); LPAIKKA_PIIRTO = true; KARTTA.vainNapautus = true; KARTTA.seuraa = false;
   paivitaKarttaTila(); $('karttakehys').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
@@ -3643,7 +3678,7 @@ function korttiOttilista() {
     const x = OTTILISTA.find(o => o.id === b.dataset.otti); if (!x) return;
     if (NAKYVA !== 'kartta') vaihdaRuutu('kartta');
     if (!KARTTA) return;
-    if (SALMI_PIIRTO) lopetaSalmiPiirto(); if (LPAIKKA_PIIRTO) lopetaLpaikka();
+    if (SALMI_PIIRTO) lopetaSalmiPiirto(); if (LPAIKKA_PIIRTO) lopetaLpaikka(); if (VT_PIIRTO) lopetaVt();
     suljePaneeli(); OTTI_PIIRTO = x; KARTTA.vainNapautus = true; KARTTA.seuraa = false; paivitaKarttaTila();
     $('karttakehys').scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
@@ -3651,6 +3686,206 @@ function korttiOttilista() {
     const x = OTTILISTA.find(o => o.id === b.dataset.ottiPois); if (!x || !confirm(`Poistetaanko ${x.nimi} listalta?`)) return;
     OTTILISTA = OTTILISTA.filter(o => o !== x); tallennaOttilista();
   });
+}
+// ---- kolmen paikan vertailu (v037, Hannu 26.12.2026): paikat A, B, C napautetaan kartalta; vain tässä puhelimessa
+const PV = window.PilkkiVertailu;
+let VERTAILU = lueLS('pilkki_vertailu', {}) || {}, VT_PIIRTO = null, VT_GPS = null;   // VT_PIIRTO: 'A' | 'B' | 'C' | 'L' (lähtö)
+const VT_SYV = new Map();                                     // syvyysväli käyristä: laskenta kerran / paikka ja aineisto
+const VT_VALINE = { jalka: 'jalan', potkuri: 'potkuri', pyora: 'pyörä', lumikengat: 'lumikengät', monkija: 'mönkijä', telamonkija: 'telamönkijä', kelkka_kevyt: 'kelkka', kelkka_iso: 'iso kelkka' };
+const VT_MAX_KM = 30;                                         // kauempaa ei lasketa kulkuaikaa: lähtö on silloin kotona, ei rannassa
+function vt() { const k = ASET.alue; return VERTAILU[k] = PV.siivoa(VERTAILU[k]); }
+const vtAsetetut = v => PV.KIRJAIMET.filter(k => v.p[k]);
+function tallennaVt(v) { VERTAILU[ASET.alue] = v; if (!kirjoitaLS('pilkki_vertailu', VERTAILU)) alert('Vertailun tallennus puhelimeen epäonnistui.'); }
+function vtLahdot(v) {
+  const out = [], g = GPS && Date.now() - GPS.t < 10 * 60e3 ? GPS : null;
+  out.push({ k: 'gps', nimi: g ? 'Oma sijainti (GPS)' : 'Oma sijainti (GPS ei vielä vastaa)', p: g });
+  if (!onJarvi() && ASET.leiri && ASET.leiri.lat != null) out.push({ k: 'leiri', nimi: 'Leiri', p: ASET.leiri });
+  if (v.lahtoP) out.push({ k: 'kartta', nimi: 'Kartalta napautettu lähtö', p: v.lahtoP });
+  if (!onJarvi()) {
+    if (SIJ && ASET.paikka !== 'gps' && ASET.paikka !== 'leiri') out.push({ k: 'sij', nimi: 'Valittu paikka: ' + SIJ.nimi, p: SIJ });   // järvellä SIJ on järven keskipiste, ei lähtöpaikka
+    VAARAT.lahtopaikat.forEach((l, i) => out.push({ k: 'lahto:' + i, nimi: 'Lähtöpiste: ' + l.nimi, p: l }));
+  }
+  return out;
+}
+/** Valittu lähtö; ilman valintaa GPS, jos olet alle 15 km päässä paikoista, muuten leiri tai valittu paikka. */
+function vtLahto(v, lahdot) {
+  if (v.lahto) return lahdot.find(x => x.k === v.lahto) || null;
+  const g = lahdot[0], ps = vtAsetetut(v).map(k => v.p[k]);
+  if (g.p && ps.length && ps.every(p => km(g.p.lat, g.p.lon, p.lat, p.lon) < 15)) return g;
+  return lahdot.find(x => x.k !== 'gps' && x.p) || null;
+}
+/** Syvyys: käsin syötetty > oma reikä 30 m sisällä > oma luotaus > järven ruudukko / meren käyrät. -> { arvo, teksti, lahde } */
+function vtSyvyys(p) {
+  if (p.syv != null) return { arvo: p.syv, teksti: `${fi(p.syv, 1)} m`, lahde: 'syötit itse' };
+  const r = REIAT.filter(x => x.lat != null && x.syvyys_m != null).map(x => ({ x, d: PK.etaisyysM(p.lat, p.lon, x.lat, x.lon) })).filter(q => q.d <= 30).sort((a, b) => a.d - b.d)[0];
+  if (r) return { arvo: r.x.syvyys_m, teksti: `${fi(r.x.syvyys_m, 1)} m`, lahde: `oma reikä ${fi(r.d)} m päässä, ${aikaFi(r.x.t, { day: 'numeric', month: 'numeric', year: 'numeric' })}` };
+  const o = lpaikkaSyvyys(p.lat, p.lon);
+  if (o) return { arvo: Math.max(0, o.m), teksti: `${fi(Math.max(0, o.m), 1)} m`, lahde: 'oma luotaus, nykyvesi' };
+  if (onJarvi()) {
+    const a = alue(), P = KARTTA && KARTTA.jarvet.find(x => x.tunnus === a.syvyys), d = P ? PK.jarviSyvyys(P, p.lat, p.lon) : null;
+    if (!P) return { arvo: null, teksti: '–', lahde: a.syvyys ? 'syvyyksiä ladataan' : 'ei syvyysaineistoa' };
+    if (!d) return { arvo: null, teksti: '–', lahde: 'kohta ei ole kartan vesialuetta' };
+    const pain = jarviPainuma(jarviData()), s = pain == null ? 0 : pain, a0 = Math.max(0, d.min - s), a1 = Math.max(0, d.max - s);
+    return { arvo: (a0 + a1) / 2, teksti: `${fi(a0, 1)}–${fi(a1, 1)} m`, lahde: pain == null ? 'syvyyskartta' : 'syvyyskartta, nykyvesi' + (a1 <= 0.3 ? ': voi olla kuivillaan' : '') };
+  }
+  const s = PV.syvyysalue((DATA && DATA.syvyys_alueet || []).filter(x => x && x.polku), p.lat, p.lon);
+  if (!s) return { arvo: null, teksti: '–', lahde: 'ei syvyyskäyriä tällä alueella' };
+  const S = KARTTA && KARTTA.syvyys.find(x => x.alueNimi === s.nimi);
+  if (!S) { lataaSyvyysAlue(s); return { arvo: null, teksti: '–', lahde: SYV_TILA.get(s.nimi) === 'virhe' ? 'syvyyskäyrien lataus epäonnistui' : 'syvyyskäyriä ladataan' }; }
+  const avain = `${s.nimi}|${S.luotu}|${p.lat}|${p.lon}`;
+  if (!VT_SYV.has(avain)) { if (VT_SYV.size > 60) VT_SYV.clear(); VT_SYV.set(avain, PV.syvyysKayrista(S, p.lat, p.lon)); }
+  const z = VT_SYV.get(avain);
+  if (!z || !z.ok) return { arvo: null, teksti: '–', lahde: 'ei syvyyskäyriä ympärillä – syötä itse' };
+  return { arvo: z.max == null ? z.min : (z.min + z.max) / 2, teksti: z.max == null ? `yli ${fi(z.min)} m` : `${fi(z.min)}–${fi(z.max)} m`,
+    lahde: `käyristä; ${fi(z.lahinTaso)} m käyrä ${fi(Math.round(z.lahinM / 10) * 10)} m päässä` };
+}
+/** Virtaus: oma mitattu salmi 500 m sisällä, muuten malli kartalla valitusta syvyydestä. */
+function vtVirta(p) {
+  const s = SALMET.filter(x => x.a && x.b).map(x => { const q = salmenKeski(x); return { x, d: PK.etaisyysM(p.lat, p.lon, q.lat, q.lon) }; }).filter(q => q.d <= 500).sort((a, b) => a.d - b.d)[0];
+  if (s) { const v = salmiVirtaAjalla(s.x, Date.now()); if (v) return { teksti: salmiTeksti(v), aste: v.umpi ? null : v.suunta, lahde: `mitattu salmi ${s.x.nimi || ''}, ${fi(s.d)} m`, ruutu: null }; }
+  const vp = vesiPisteessa(p, 4);
+  if (!vp || !vp.virta) return { teksti: '–', aste: null, lahde: VESI_TILA === 'lataa' ? 'ladataan' : 'ei malliruutua 4 km sisällä', ruutu: null };
+  const tk = vp.virta[ASET.virtaTaso] || vp.virta[0], hae = t => tk.sarja.reduce((a, x) => !a || Math.abs(x.t - t) < Math.abs(a.t - t) ? x : a, null);
+  const a = hae(Date.now()), b = hae(Date.now() + 6 * 3600e3), sana = x => `${fi(x.vek.nopeus, 1)} cm/s ${SUUNTA_MIHIN[x.vek.ilmansuunta]}`;
+  if (!a || !a.vek || Math.abs(a.t - Date.now()) > 4 * 3600e3) return { teksti: '–', aste: null, lahde: 'mallin ajat eivät kata tätä hetkeä', ruutu: null };
+  return { teksti: sana(a), aste: a.vek.suunta, lahde: (b && b.vek && b.t !== a.t ? `klo ${aikaFi(b.t, { hour: 'numeric' })}: ${sana(b)}. ` : '') + `Malli ${fi(tk.taso, 1)} m, ruutu ${fi(vp.virtaKm, 1)} km päässä`, ruutu: vp.virtaRuutu };
+}
+function vtAjat(lahto, p, matka, suunta) {
+  const R = ASET.retki, J = retkiJaa(p, lahto), sv = valitseSaa(p), kaytossa = PR.VALINEET.filter(v => (R.kaytossa || PR.OLETUS_KAYTOSSA).includes(v.id));
+  const o = { km: matka, suunta, jaaCm: J.teho, lumi: J.lumi, sohjo: J.sohjo, kohvaRaja: null, kuorma: R.kuorma, laji: R.laji, syvyys: R.syvyys, saa: sv && sv.kohde,
+    tunnit: R.tunnit, lahtoMs: Date.now(), massat: R.massat, bensa: R.bensa };
+  return { lumi: J.lumi, sohjo: J.sohjo, rivit: kaytossa.map(v => { const r = PR.arvioi(v, o); return { nimi: VT_VALINE[v.id] || v.nimi, min: r.menoMin, jumi: r.jumi }; }) };
+}
+function vtRivi(v, k, lahto) {
+  const p = v.p[k], L = lahto && lahto.p, o = { k, p, syvyys: vtSyvyys(p), virta: onJarvi() ? null : vtVirta(p) };
+  o.syv = o.syvyys.arvo; o.km = L ? km(L.lat, L.lon, p.lat, p.lon) : null;
+  if (L) { o.suunta = PR.suunta(L, p); if (o.km <= VT_MAX_KM) o.ajat = vtAjat(L, p, o.km, o.suunta); }
+  const omat = PISTEET.filter(x => x && x.merkki === 'vaara' && x.lat != null).map(x => ({ lat: x.lat, lon: x.lon, nimi: x.nimi || 'oma vaarapiste', sade: 100 }));
+  // yli 30 km päästä reittiä ei tarkisteta (kotona): vain paikan ympäristö
+  const A = L && o.km <= VT_MAX_KM ? { lat: L.lat, lon: L.lon } : p;
+  o.reitti = A !== p; o.vaara = PV.vaaraRivit(PR.reittiVaarat(A, p, VAARAT.alueet, omat, SALMET, 300), x => fi(x));
+  return o;
+}
+function vtLaske() {
+  const v = vt(), lahdot = vtLahdot(v), lahto = vtLahto(v, lahdot), rivit = vtAsetetut(v).map(k => vtRivi(v, k, lahto));
+  const J = PV.jarjesta(rivit, v.tapa, v.oma);
+  return { v, lahdot, lahto, J, rivit: J.jarjestys.map(k => rivit.find(r => r.k === k)) };
+}
+const vtMatka = r => r.km == null ? '–' : `<b>${r.km < 1 ? fi(Math.round(r.km * 100) * 10) + ' m' : fi(r.km, 1) + ' km'}</b> ${SUUNTA_MIHIN[ilmansuunta(r.suunta)]} (${fi(r.suunta)}°)`;
+const vtAika = r => r.km == null ? '–' : !r.ajat ? `yli ${VT_MAX_KM} km: valitse lähtö rannasta` : r.ajat.rivit.map(x => `${esc(x.nimi)} ${x.jumi ? '<b>' + esc(x.jumi) + '</b>' : '<b>' + fi(x.min) + ' min</b>'}`).join('<br>');
+const vtNuoli = a => a == null ? '' : `<span class="nuoli" style="transform:rotate(${Math.round(a)}deg)" aria-hidden="true">↑</span> `;
+/** Kaikki osumat, läheisistä vain lähin (rivit ovat järjestyksessä osumat, sitten läheiset lähimmästä). */
+const vtVaara = r => r.vaara.rivit.length ? (() => { const R = r.vaara.rivit, osumat = R.filter(x => x.t >= 3), nayta = osumat.length ? osumat : R.slice(0, 1), n = R.length - nayta.length;
+  return nayta.map(x => `<span class="${x.t >= 3 ? 'vt-punainen' : 'vt-keltainen'}">${x.t >= 3 ? '⚠ ' : ''}${esc(x.teksti)}</span>`).join('<br>') + (n ? `<br><span class="hiljainen">+ ${n} alle 300 m reitistä</span>` : ''); })()
+  : `<span class="hiljainen">ei merkintöjä 300 m:n sisällä${r.reitti ? '' : ' paikasta'}</span>`;
+function korttiVertailu() {
+  const el = $('k-vertailu'); if (!el || !KARTTA) return;
+  if (el.contains(document.activeElement) && document.activeElement.matches('select')) return;   // valikko auki: ei piirretä alta
+  const { v, lahdot, lahto, J, rivit } = vtLaske(), n = rivit.length, seuraava = PV.KIRJAIMET.find(k => !v.p[k]);
+  KARTTA.vertailu = rivit.map((r, i) => ({ k: r.k, nro: i + 1, lat: r.p.lat, lon: r.p.lon, osuu: r.vaara.taso >= 3 }));
+  KARTTA.vertailuLahto = n && lahto && lahto.p && lahto.p.lat != null ? { lat: lahto.p.lat, lon: lahto.p.lon } : null;
+  KARTTA.piirra();
+  if (!n) {
+    el.innerHTML = `<h2>Vertaa kolmea paikkaa</h2><p class="pieni">Napauta kartalta paikat A, B ja C, niin näet niiden syvyyden, matkan${onJarvi() ? '' : ', virtauksen'} ja virtapaikat rinnakkain.</p>
+      <button class="nappi" id="vt-aseta">Aseta paikat kartalta</button>`;
+    $('vt-aseta').onclick = () => aloitaVt(); return;
+  }
+  const rivi = (nimi, f) => `<div class="vt-otsikko">${nimi}</div>${rivit.map(r => `<div class="vt-solu${r.vaara.taso >= 3 ? ' osuu' : ''}">${f(r)}</div>`).join('')}`;
+  const samat = PV.samaRuutu(Object.fromEntries(rivit.map(r => [r.k, r.virta && r.virta.ruutu])));
+  const huom = [];
+  const lv = [...new Set(rivit.flatMap(r => r.reitti ? r.vaara.lahto : []))];
+  if (lv.length) huom.push(`<span class="vt-punainen">⚠ Lähtö on virtapaikalla: ${esc(lv.join(', '))}</span> – koskee kaikkia paikkoja.`);
+  if (!lahto || !lahto.p) huom.push('<b>Valitse lähtö</b>, niin matka, kulkuaika ja reitin virtapaikat lasketaan.');
+  if (J.puuttuu.length && v.tapa !== 'oma') huom.push(`Tieto puuttuu: ${J.puuttuu.join(', ')} viimeisenä.`);
+  for (const [a, b] of J.tasan) huom.push(`${a} ja ${b}: ei eroa tällä tiedolla, joten oma järjestys ratkaisee.`);
+  for (const l of samat) huom.push(`${l.length === n && n > 2 ? 'Kaikilla' : l.join(' ja ')}${l.length === n && n > 2 ? '' : ':'} sama virtausmallin ruutu: malli ei erota näitä paikkoja.`);
+  const vk = onJarvi() ? null : (() => { const c = konteksti(), r = c.enn && c.enn.length ? vkNopeus(c.enn, Math.max(Date.now(), c.enn[0][0])) : null; return r == null ? null : { r }; })();
+  if (vk) huom.push(Math.abs(vk.r) < 0.3 ? 'Vedenkorkeus lähes paikallaan: salmissa ei selvää suuntaa.' : `Vesi ${vk.r > 0 ? 'nousee' : 'laskee'} ${fi(Math.abs(vk.r), 1)} cm/h: salmissa virtaa ${vk.r > 0 ? 'sisäänpäin lahtiin' : 'ulospäin merelle'}.`);
+  const ajat = rivit.find(r => r.ajat);
+  el.innerHTML = `<h2>Vertaa kolmea paikkaa</h2>
+    <label for="vt-lahto">Matka lasketaan paikasta</label>
+    <select id="vt-lahto">${lahto ? '' : '<option value="" selected>Valitse lähtö…</option>'}${lahdot.map(x => `<option value="${esc(x.k)}" ${lahto && x.k === lahto.k ? 'selected' : ''}>${esc(x.nimi)}</option>`).join('')}<option value="uusi">Napauta lähtö kartalta…</option></select>
+    <div class="valitsin" id="vt-tavat" role="group" aria-label="Järjestys">${Object.entries(PV.TAVAT).map(([t, nimi]) => `<button data-vt-tapa="${t}" aria-pressed="${v.tapa === t}" class="${v.tapa === t ? 'valittu' : ''}">${nimi}</button>`).join('')}</div>
+    <div class="vt" style="--n:${n}">${rivit.map((r, i) => `<div class="vt-paa${r.vaara.taso >= 3 ? ' osuu' : ''}">
+        <button class="vt-nimi" data-vt-avaa="${r.k}" aria-label="Avaa paikka ${r.k} kartalla"><span class="vt-nro">${i + 1}.</span> <span class="vt-neula">${r.k}</span></button>
+        <div class="vt-nuolet"><button data-vt-siirra="${r.k}" data-vt-s="-1" aria-label="Siirrä ${r.k} edemmäs" ${i ? '' : 'disabled'}>◀</button><button data-vt-siirra="${r.k}" data-vt-s="1" aria-label="Siirrä ${r.k} taaemmas" ${i < n - 1 ? '' : 'disabled'}>▶</button></div></div>`).join('')}
+      ${rivi('Virtapaikat', vtVaara)}
+      ${rivi('Syvyys', r => `<b class="vt-iso">${esc(r.syvyys.teksti)}</b><br><span class="hiljainen">${esc(r.syvyys.lahde)}</span>`)}
+      ${rivi('Matka linnuntietä', vtMatka)}
+      ${rivi('Kulkuaika', vtAika)}
+      ${onJarvi() ? '' : rivi('Virtaus nyt', r => `${vtNuoli(r.virta.aste)}<b>${esc(r.virta.teksti)}</b><br><span class="hiljainen">${esc(r.virta.lahde)}</span>`)}
+    </div>
+    ${huom.length ? `<ul class="pieni vt-huom">${huom.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <p class="pieni hiljainen" style="margin:4px 0 8px">Järjestys ei kerro, kantaako jää. Merkitsemätön paikka ei tarkoita hyvää jäätä. Matka ja reitti ovat suoria viivoja, myös saarten yli.${ajat ? ` Kulkuaika sisältää välineen purun; lunta ${fi(ajat.ajat.lumi)} cm, sohjoa ${fi(ajat.ajat.sohjo)} cm (muuta Retki-kortissa).` : ''}${onJarvi() ? ' Järville ei ole virtausmallia.' : ''}</p>
+    <div class="rivi">${seuraava ? `<button class="nappi" id="vt-aseta">Lisää paikka ${seuraava}</button>` : ''}<button class="nappi toissijainen" id="vt-tyhjenna">Tyhjennä vertailu</button></div>`;
+  if (seuraava) $('vt-aseta').onclick = () => aloitaVt();
+  $('vt-tyhjenna').onclick = () => { if (!confirm('Poistetaanko vertailun paikat?')) return; const u = vt(); u.p = {}; u.oma = PV.KIRJAIMET.slice(); u.tapa = 'oma'; tallennaVt(u); suljePaneeli(); korttiVertailu(); };
+  $('vt-lahto').onchange = e => { const x = e.target.value; e.target.blur(); if (x === 'uusi') { korttiVertailu(); return aloitaVt('L'); } const u = vt(); u.lahto = x || null; tallennaVt(u); korttiVertailu(); };
+  el.querySelectorAll('[data-vt-tapa]').forEach(b => b.onclick = () => { const u = vt(); u.tapa = b.dataset.vtTapa; tallennaVt(u); korttiVertailu(); });
+  el.querySelectorAll('[data-vt-siirra]').forEach(b => b.onclick = () => {   // käsin siirto lähtee näkyvästä järjestyksestä
+    const u = vt(), k = b.dataset.vtSiirra, s = b.dataset.vtS; u.oma = PV.siirra(rivit.map(r => r.k), k, +s); u.tapa = 'oma'; tallennaVt(u); korttiVertailu();
+    const f = el.querySelector(`[data-vt-siirra="${k}"][data-vt-s="${s}"]`); if (f && !f.disabled) f.focus({ preventScroll: true });
+  });
+  el.querySelectorAll('[data-vt-avaa]').forEach(b => b.onclick = () => {
+    const k = b.dataset.vtAvaa, p = vt().p[k]; if (!p) return;
+    KARTTA.seuraa = false; KARTTA.keskita(p.lat, p.lon, Math.max(KARTTA.z, 13)); naytaVertailuPaikka(k); $('karttakehys').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  });
+}
+function vtTyokalu() {
+  const el = $('salmityokalu'); if (!el || !VT_PIIRTO) return;
+  const v = vt(), n = vtAsetetut(v).length;
+  el.innerHTML = `<b>${VT_PIIRTO === 'L' ? 'Napauta lähtöpaikka' : `Napauta paikka ${VT_PIIRTO}`}</b>${VT_PIIRTO === 'L' ? '' : ` (${n}/3 asetettu)`} – karttaa voi siirtää ja lähentää.
+    <div class="rivi"><button class="nappi" id="vt-valmis">${n ? 'Valmis' : 'Peru'}</button></div>`;
+  el.hidden = false; $('vt-valmis').onclick = () => { lopetaVt(); korttiVertailu(); };
+}
+function aloitaVt(k) {
+  if (NAKYVA !== 'kartta') vaihdaRuutu('kartta');
+  if (!KARTTA) return;
+  if (SALMI_PIIRTO) lopetaSalmiPiirto(); if (LPAIKKA_PIIRTO) lopetaLpaikka(); if (OTTI_PIIRTO) lopetaOtti();
+  const seuraava = k || PV.KIRJAIMET.find(x => !vt().p[x]); if (!seuraava) return;
+  suljePaneeli(); VT_PIIRTO = seuraava; aloitaVt.yksi = !!k; KARTTA.vainNapautus = true; KARTTA.seuraa = false;
+  vtTyokalu(); paivitaKarttaTila(); $('karttakehys').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function lopetaVt() {
+  VT_PIIRTO = null; if (KARTTA) KARTTA.vainNapautus = false;
+  const el = $('salmityokalu'); if (el) { el.hidden = true; el.innerHTML = ''; }
+  paivitaKarttaTila();
+}
+function vtNapautus(lat, lon) {
+  const v = vt(), p = { lat: +lat.toFixed(6), lon: +lon.toFixed(6) }, k = VT_PIIRTO;
+  if (k === 'L') { v.lahtoP = p; v.lahto = 'kartta'; } else v.p[k] = p;     // uusi kohta: vanha käsin syötetty syvyys ei enää päde
+  tallennaVt(v);
+  const seuraava = aloitaVt.yksi ? null : PV.KIRJAIMET.find(x => !v.p[x]);
+  if (seuraava) { VT_PIIRTO = seuraava; vtTyokalu(); paivitaKarttaTila(); korttiVertailu(); return; }
+  lopetaVt(); korttiVertailu();
+  if (!document.body.classList.contains('kartta-koko')) $('k-vertailu').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function naytaVertailuPaikka(k) {
+  const { rivit } = vtLaske(), r = rivit.find(x => x.k === k), el = $('karttapaneeli'); if (!r) { suljePaneeli(); return; }
+  el.innerHTML = `<b>Paikka ${k}</b> <span class="pieni hiljainen">${fi(r.p.lat, 5)} N, ${fi(r.p.lon, 5)} E</span>
+    <p class="pieni" style="margin:6px 0">${vtVaara(r)}</p>
+    <p class="pieni" style="margin:6px 0">Syvyys <b>${esc(r.syvyys.teksti)}</b> <span class="hiljainen">(${esc(r.syvyys.lahde)})</span><br>Matka ${vtMatka(r)}${r.virta ? `<br>Virtaus ${vtNuoli(r.virta.aste)}<b>${esc(r.virta.teksti)}</b>` : ''}</p>
+    <label for="vt-syv">Oma syvyys (m), esim. luotaimesta tai C-MAP-kartasta</label><input id="vt-syv" type="number" inputmode="decimal" step="0.1" min="0.1" max="80" value="${r.p.syv != null ? r.p.syv : ''}" placeholder="tyhjä = kartasta">
+    <div class="rivi" style="margin-top:8px"><button class="nappi" id="vt-tallenna">Tallenna syvyys</button><button class="nappi toissijainen" id="vt-uusi">Vaihda kohtaa</button></div>
+    <div class="rivi" style="margin-top:8px"><button class="nappi toissijainen" id="vt-piste">Tallenna pisteeksi</button><button class="nappi toissijainen" id="vt-poista">Poista ${k}</button><button class="nappi toissijainen" id="vt-sulje">Sulje</button></div>`;
+  el.hidden = false;
+  $('vt-tallenna').onclick = () => {
+    const t = $('vt-syv').value.trim(), x = parseFloat(t.replace(',', '.')), v = vt();
+    if (t && !(x > 0 && x <= 80)) { alert('Syvyys on 0,1–80 m.'); return; }
+    if (t) v.p[k].syv = Math.round(x * 10) / 10; else delete v.p[k].syv;
+    tallennaVt(v); suljePaneeli(); korttiVertailu();
+  };
+  $('vt-uusi').onclick = () => aloitaVt(k);
+  $('vt-piste').onclick = () => avaaPisteDialogi({ lat: r.p.lat, lon: r.p.lon, merkki: 'hyva', nimi: '' });
+  $('vt-poista').onclick = () => { const v = vt(); delete v.p[k]; tallennaVt(v); suljePaneeli(); korttiVertailu(); };
+  $('vt-sulje').onclick = suljePaneeli;
+}
+/** GPS-lähdöllä matkat päivittyvät, kun olet liikkunut 20 m, enintään 5 s välein. */
+function vtGps() {
+  if (NAKYVA !== 'kartta' || !KARTTA || !KARTTA.vertailu.length || !GPS) return;
+  if (VT_GPS && (Date.now() - VT_GPS.t < 5000 || PK.etaisyysM(VT_GPS.lat, VT_GPS.lon, GPS.lat, GPS.lon) < 20)) return;
+  VT_GPS = { t: Date.now(), lat: GPS.lat, lon: GPS.lon };
+  const v = vt(); if (!v.lahto || v.lahto === 'gps') korttiVertailu();
 }
 function lopetaOtti() { OTTI_PIIRTO = null; if (KARTTA) KARTTA.vainNapautus = false; paivitaKarttaTila(); }
 function ottiNapautus(lat, lon) {
@@ -3744,6 +3979,7 @@ function piirra() {
   try { korttiMittaukset(); } catch (e) { console.error('korttiMittaukset', e); }
   try { paivitaVarpula(); } catch (e) { console.error('paivitaVarpula', e); }
   try { korttiReika(); korttiReiat(); } catch (e) { console.error('reikäkortit', e); }
+  try { korttiVertailu(); } catch (e) { console.error('korttiVertailu', e); }
   piirraTilanne(c);
   try { korttiKerrokset(); sidoKerrokset(); if (KARTTA && NAKYVA === 'kartta') KARTTA.piirra(); } catch (e) { console.error('kerrokset', e); }
 }
@@ -3754,7 +3990,7 @@ function vaihdaRuutu(nimi) {
   document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'ruutu-' + nimi);
   window.scrollTo(0, 0);
   if (nimi === 'kartta') avaaKartta();
-  else { if (SALMI_PIIRTO) lopetaSalmiPiirto(); if (LPAIKKA_PIIRTO) lopetaLpaikka(); if (OTTI_PIIRTO) lopetaOtti(); if (KOKO) kokonaytto(false); }
+  else { if (VT_PIIRTO) lopetaVt(); if (SALMI_PIIRTO) lopetaSalmiPiirto(); if (LPAIKKA_PIIRTO) lopetaLpaikka(); if (OTTI_PIIRTO) lopetaOtti(); if (KOKO) kokonaytto(false); }
   gpsSeuranta(); paivitaAnimaatio();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => vaihdaRuutu(b.dataset.ruutu));
@@ -3775,7 +4011,8 @@ korttiAlue();
     navigator.serviceWorker.register('sw.js').catch(() => {});
   setInterval(async () => { if (document.visibilityState === 'visible') { await lataaData(); piirra(); lataaSyvyydet(); lataaVaylat(); lataaPurot(); lataaVesi(); paivitaLpaikat(); lataaKarttaJson(); } }, 30 * 60e3);
   setInterval(() => { if (document.visibilityState === 'visible' && NAKYVA === 'tilanne' && !PUHE_KAYNNISSA && !document.activeElement.matches('input, select')) piirraTilanne(konteksti()); }, 5 * 60e3);
-  setInterval(() => { if (KARTTA && NAKYVA === 'kartta') { KARTTA.piirra(); korttiReika(); } }, 60e3);   // haalistuminen ja reiän aika
+  setInterval(() => { if (KARTTA && NAKYVA === 'kartta') { KARTTA.piirra(); korttiReika(); } }, 60e3);
+  setInterval(() => { if (document.visibilityState === 'visible' && NAKYVA === 'kartta' && KARTTA && KARTTA.vertailu.length) korttiVertailu(); }, 5 * 60e3);   // haalistuminen ja reiän aika
 })();
 </script>
 </body>

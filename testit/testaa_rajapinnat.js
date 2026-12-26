@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const J = path.join(__dirname, '..');
 let virheita = 0; const ok = (e, t) => { console.log((e ? 'OK   ' : 'VIRHE ') + t); if (!e) virheita++; };
 const html = fs.readFileSync(path.join(J, 'index.html'), 'utf8'), sw = fs.readFileSync(path.join(J, 'sw.js'), 'utf8');
-const MODUULIT = { PilkkiKartta: 'kartta.js', PilkkiTilanne: 'tilanne.js', PilkkiLuotaus: 'luotaus.js', PilkkiRetki: 'retki.js' };
+const MODUULIT = { PilkkiKartta: 'kartta.js', PilkkiTilanne: 'tilanne.js', PilkkiLuotaus: 'luotaus.js', PilkkiRetki: 'retki.js', PilkkiVertailu: 'vertailu.js' };
 // moduulien omat <script>-lataukset
 for (const src of [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1])) ok(fs.existsSync(path.join(J, src)), `index.html lataa ${src}: tiedosto on varastossa`);
 // aliakset kuten const PK = window.PilkkiKartta

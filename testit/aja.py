@@ -7,11 +7,11 @@ import os, re, subprocess, sys, time
 T = os.path.dirname(os.path.abspath(__file__))
 TESTIT = [  # (komento, tiedosto) – nopeimmat ensin
     ("node", "testaa_rajapinnat.js"), ("node", "testaa_tilanne.js"), ("node", "testaa_reiat.js"), ("node", "testaa_kartta.js"), ("node", "testaa_varpula.js"),
-    ("node", "testaa_retki.js"), ("node", "testaa_valimuisti.js"),
+    ("node", "testaa_retki.js"), ("node", "testaa_vertailu.js"), ("node", "testaa_valimuisti.js"),
     ("python", "testaa_syvyysvaihe.py"), ("python", "testaa_vaylavaihe.py"), ("python", "testaa_jarvivaihe.py"),
     ("python", "testaa_jaahavaintovaihe.py"), ("python", "testaa_hazorvaihe.py"), ("python", "testaa_purovaihe.py"), ("python", "testaa_lumivaihe.py"),
     ("python", "testaa_karttakuvavaihe.py"),
-    ("python", "testaa_savu_sivu.py"), ("python", "testaa_offline_kartta.py"), ("python", "testaa_seuranta.py"), ("python", "testaa_varpula_sivu.py"), ("python", "testaa_jaatymishavainto.py"),
+    ("python", "testaa_savu_sivu.py"), ("python", "testaa_offline_kartta.py"), ("python", "testaa_seuranta.py"), ("python", "testaa_varpula_sivu.py"), ("python", "testaa_vertailu_sivu.py"), ("python", "testaa_jaatymishavainto.py"),
     ("python", "testaa_pilkit_sivu.py"),
 ]
 kaatuneet = []
