@@ -14,6 +14,7 @@ Raippaluoto) sekä järvi-ikkunat Lappajärvi, Varpula, Hirvijärvi ja Kyrkösj�
 | `tilanne.js` | Aurinko, valo, salmien virtaus, interpolointi (`window.PilkkiTilanne`) |
 | `luotaus.js` | Lowrance-tallenteiden jäsennys ja omat syvyyskäyrät (`window.PilkkiLuotaus`) |
 | `retki.js` | Retken suunnittelu: kuorma, reitti, vaara-alueet (`window.PilkkiRetki`) |
+| `vertailu.js` | Kolmen paikan vertailu: syvyysväli merikartan käyristä, järjestys, virtapaikkarivit (`window.PilkkiVertailu`) |
 | `vaarat.js`, `jarvisyvyys.js` | Data: tunnetut vaarapaikat, järvien syvyysruudukot |
 | `varpula.js` | Varpulan top 3 -arvaus ismeteelle ja pilkille: kausi, vedenkorkeus, lumi ja suojasää (`window.Varpula`) |
 | `sw.js` | Välimuisti: verkko ensin, viimeksi haettu sivu ja data varalla; puhelimeen ladattu kartta omassa välimuistissaan |
@@ -55,6 +56,7 @@ Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json
 - `testaa_seuranta.py`: seuranta (piste keskellä, kartta liikkuu), mittajana ja kartan alaosan asettelu
 - `testaa_varpula.js`, `testaa_varpula_sivu.py`: Varpulan top 3 kauden, lumen ja sään mukaan; paikat C-MAP-ruudukon vedessä; kortti ja merkit
 - `testaa_valimuisti.js`: service worker poistaa vain omat välimuistinsa (Cache Storage on yhteinen koko lohirosvo.github.io:lle)
+- `testaa_vertailu.js`, `testaa_vertailu_sivu.py`: syvyysvälin puoli (matalikko, syvänne, saari, aineiston reuna), järjestys, varoitukset; napautus, siirto ja tallennus selaimessa
 - `testaa_lumivaihe.py`: lumen aluevesiarvo (SYKE LumiAlue, Kyrönjoki) valerajapinnalla
 - `testaa_jaatymishavainto.py`: jäätymishavainto (koordinaatit, tallennus puhelimeen, paikka, jään kasvu nollasta)
 
