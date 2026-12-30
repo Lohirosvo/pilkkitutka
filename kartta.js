@@ -1304,10 +1304,62 @@
     }
   }
 
+  // ------------------------------------------------------------ GPX-tuonti (v038, Hannu 30.12.2026: "Lisätään gpx tuonnit")
+  /** GPX-tiedoston reittipisteet (wpt ja rtept) -> [{ lat, lon, nimi, kuvaus, sym, aika }]. Ilman DOMParseria, jotta sama
+   *  koodi toimii myös testeissä (Node). Jäljet (trkpt) ohitetaan: ne ovat jälkiä, eivät pisteitä. Laitteiden omat
+   *  lisäkentät (extensions) ohitetaan. Heittää virheen, jos teksti ei ole GPX:ää. */
+  function gpxPisteet(teksti) {
+    const s = String(teksti == null ? '' : teksti).replace(/^\uFEFF/, '');
+    if (!/<(?:[\w-]+:)?gpx[\s>]/i.test(s)) throw new Error('tiedosto ei ole GPX');
+    const dek = t => t.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+      const l = e.toLowerCase();
+      if (l[0] !== '#') return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[l];
+      const n = l[1] === 'x' ? parseInt(l.slice(2), 16) : parseInt(l.slice(1), 10);
+      return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '';
+    });
+    const kentta = (sisus, nimi) => {
+      const m = new RegExp('<(?:[\\w-]+:)?' + nimi + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?' + nimi + '\\s*>', 'i').exec(sisus);
+      if (!m) return '';
+      const c = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(m[1]);
+      return (c ? c[1] : dek(m[1].replace(/<[^>]*>/g, ''))).replace(/\s+/g, ' ').trim();
+    };
+    const attr = (a, n) => {
+      const m = new RegExp('(?:^|\\s)' + n + '\\s*=\\s*["\']\\s*([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?\\d+)?)\\s*["\']').exec(a);
+      return m ? parseFloat(m[1]) : NaN;
+    };
+    const out = [], re = /<(?:[\w-]+:)?(wpt|rtept)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w-]+:)?\1\s*>)/gi;
+    let m;
+    while ((m = re.exec(s))) {
+      const lat = attr(m[2], 'lat'), lon = attr(m[2], 'lon');
+      if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) continue;
+      const sisus = (m[3] || '').replace(/<(?:[\w-]+:)?extensions\b[\s\S]*?<\/(?:[\w-]+:)?extensions\s*>/gi, '');
+      const aika = Date.parse(kentta(sisus, 'time'));
+      out.push({ lat, lon, nimi: kentta(sisus, 'name').slice(0, 60), kuvaus: (kentta(sisus, 'desc') || kentta(sisus, 'cmt')).slice(0, 1500),
+        sym: kentta(sisus, 'sym').slice(0, 40), aika: isFinite(aika) ? aika : null });
+    }
+    return out;
+  }
+  /** Sama piste = sama paikka 5 desimaalilla (~1 m) ja sama nimi. */
+  function gpxAvain(lat, lon, nimi) { return (+lat).toFixed(5) + ',' + (+lon).toFixed(5) + '|' + String(nimi || '').trim().toLowerCase(); }
+  /** Varopiste: symboli tai nimi kertoo vaarasta (Garmin/Lowrance Danger, Skull and Crossbones, Hazard, Wreck…, suomeksi vaara/varo/hylky). */
+  function gpxVaara(sym, nimi) { return /danger|skull|hazard|warning|caution|wreck|obstruction|vaara|varo|hylky/i.test((sym || '') + ' ' + (nimi || '')); }
+  /** GPX-pisteen merkki (v038): vaara symbolista tai nimestä, laji nimestä, muuten symbolista; oletus Muu. */
+  function gpxMerkki(sym, nimi) {
+    if (gpxVaara(sym, nimi)) return 'vaara';
+    const n = String(nimi || '');
+    for (const l of ['made', 'kuha', 'siika', 'ahven']) if (new RegExp('(^|[^a-zåäö])' + l, 'i').test(n)) return l;
+    const s = String(sym || '') + ' ' + n;
+    if (/\b(car|auto)\b|jäätie|jaatie/i.test(s)) return 'jaatie';
+    if (/camp|tent|leiri/i.test(s)) return 'leiri';
+    if (/fish|kala|star|hot ?spot/i.test(s)) return 'hyva';
+    return 'muu';
+  }
+
   const PilkkiKartta = { TILE, HAZOR_JUURI, mx, my, mLat, mLon, etaisyysM, JALKI, jalkiLisaa, jalkiAlfa, jalkiOsat, PYSAHDYS, pysahdykset,
     puraSyvyys, MERKIT, REIKA, LAJIT, reikaViimeisin, aktiivinenReika, saalisYhteenveto, paalaji, lajiTeksti, yhteenvetoTeksti,
     lajienSyvyydet, syvTeksti, jaaVari, JAA_SELITE, lahinAika, puraVaylat, puraPurot, PURO_VARI, lahinVayla, merkkiTyyli, merkkiKuvaus, lampoVari,
-    LAMPO_ASTEIKKO, mittajana, laattaXY, laatatAlueelle, laattaRajat, kayratJanalla, kentta, VirtaAnimaatio, luokkaRajat, puraJarvi, jarviSyvyys, JARVI_VARIT, Kartta };
+    LAMPO_ASTEIKKO, mittajana, laattaXY, laatatAlueelle, laattaRajat, kayratJanalla, kentta, VirtaAnimaatio, luokkaRajat, puraJarvi, jarviSyvyys, JARVI_VARIT, Kartta,
+    gpxPisteet, gpxAvain, gpxVaara, gpxMerkki };
   if (typeof module !== 'undefined' && module.exports) module.exports = PilkkiKartta;
   else root.PilkkiKartta = PilkkiKartta;
 })(typeof window !== 'undefined' ? window : this);

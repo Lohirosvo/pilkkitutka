@@ -418,9 +418,10 @@
    v035 (23.12.2026) – Kyrkösjärvi omaan ikkunaan (Hannu: "Lisätään se kyrkösjärvi sinne mistä puuttuu"): syvyydet, vedenkorkeus, virtapaikat.
    v036 (25.12.2026) – Malax Navigationsklubbin virtapaikkakartta: 4 uutta virtapaikkaa, Malskärshålet koko pituudeltaan, nimet kartasta (vaarat.js v6).
    v037 (26.12.2026) – kolmen paikan vertailu kartalla (vertailu.js): syvyys, matka, kulkuaika, virtaus, virtapaikat; järjestys tiedolla tai käsin.
+   v038 (30.12.2026) – GPX-tuonti (Hannu: "Lisätään gpx tuonnit"; "tuon itse sitten mitä tuon"): Raportit › Tuo tiedostosta lukee myös .gpx:n reittipisteet omiksi pisteiksi.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v037';
+const VERSIO = 'v038';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -1303,9 +1304,10 @@ function korttiMittaukset() {
   } else h += '<p class="hiljainen">Ei mittauksia.</p>';
   h += `<div class="rivi" style="margin-top:10px">
       <button class="nappi toissijainen" id="vie">Vie tiedostoksi</button>
-      <label class="nappi toissijainen" style="text-align:center;display:flex;align-items:center;justify-content:center;color:var(--jaa);font-size:17px">Tuo tiedostosta<input type="file" id="tuo" accept="application/json,.json" hidden></label>
+      <label class="nappi toissijainen" style="text-align:center;display:flex;align-items:center;justify-content:center;color:var(--jaa);font-size:17px">Tuo .json / .gpx<input type="file" id="tuo" hidden></label>
     </div>
-    <p class="pieni hiljainen">Mittaukset, reiät, pisteet, ottipaikat, salmet, pilkkipaikat, luotaukset ja jälki ovat vain tässä puhelimessa. Varmuuskopio (kaikki paitsi Lowrance-tallenteet) tallentuu puhelimeen – ei GitHubiin eikä sähköpostiin.</p>`;
+    <p class="pieni hiljainen">Mittaukset, reiät, pisteet, ottipaikat, salmet, pilkkipaikat, luotaukset ja jälki ovat vain tässä puhelimessa. Varmuuskopio (kaikki paitsi Lowrance-tallenteet) tallentuu puhelimeen – ei GitHubiin eikä sähköpostiin.</p>
+    <p class="pieni hiljainen">GPX (Lowrance, Garmin ym.): reittipisteet tulevat omiksi pisteiksi kartalle. Merkki tulee symbolista tai nimestä (vaara, made, kuha, siika, ahven), muuten Muu. Sama piste ei tule kahdesti. Jäljet eivät tule mukaan.</p>`;
   $('k-mittaukset').innerHTML = h;
   document.querySelectorAll('[data-poista]').forEach(b => b.onclick = () => {
     if (!confirm('Poistetaanko mittaus?')) return;
@@ -1321,8 +1323,11 @@ function korttiMittaukset() {
   };
   $('tuo').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
+    e.target.value = '';   // sama tiedosto voidaan valita uudelleen
     try {
-      const d = JSON.parse(await f.text());
+      const teksti = await gpxLueTiedosto(f);
+      if (/\.gpx$/i.test(f.name) || /^\s*(\uFEFF)?\s*(<\?xml|<gpx)/i.test(teksti)) { tuoGpx(teksti, f.name); return; }   // v038
+      const d = JSON.parse(teksti);
       const uudet = (d.mittaukset || []).filter(m => m && isFinite(m.t) && isFinite(m.jaa_cm));
       const olemassa = new Set(MITTAUKSET.map(m => m.t));
       let n = 0; for (const m of uudet) if (!olemassa.has(m.t)) { MITTAUKSET.push(m); n++; }
@@ -1353,6 +1358,33 @@ function korttiMittaukset() {
 }
 
 
+
+/** Tiedoston teksti XML-otsakkeen merkistöllä (Lowrance ja vanhat laitteet voivat kirjoittaa windows-1252:ta). */
+async function gpxLueTiedosto(f) {
+  const b = await f.arrayBuffer();
+  const alku = new TextDecoder('latin1').decode(new Uint8Array(b, 0, Math.min(300, b.byteLength)));
+  const m = /encoding\s*=\s*["']([\w.:-]+)["']/i.exec(alku);
+  let d; try { d = new TextDecoder(m ? m[1] : 'utf-8'); } catch (e) { d = new TextDecoder('utf-8'); }
+  return d.decode(b);
+}
+/** v038: GPX:n reittipisteet omiksi pisteiksi (PISTEET). Accept-rajausta ei ole, koska Android harmaannuttaa .gpx-tiedostot,
+ *  joiden tyyppiä se ei tunne; tiedosto tunnistetaan sisällöstä. */
+function tuoGpx(teksti, tiedosto) {
+  const L = PK.gpxPisteet(teksti);
+  if (!L.length) { alert('GPX-tiedostossa ei ollut reittipisteitä. Jäljet (trk) eivät tule pisteiksi.'); return; }
+  const olemassa = new Set(PISTEET.map(p => PK.gpxAvain(p.lat, p.lon, p.nimi))), idt = new Set(PISTEET.map(p => p.id));
+  const t0 = Date.now(); let n = 0, id = t0;
+  for (const g of L) {
+    const nimi = (g.nimi || 'GPX-piste').slice(0, 40), k = PK.gpxAvain(g.lat, g.lon, nimi);
+    if (olemassa.has(k)) continue;
+    olemassa.add(k); while (idt.has(id)) id++; idt.add(id);
+    PISTEET.push(Object.assign({ id, t: g.aika || t0, lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6), merkki: PK.gpxMerkki(g.sym, g.nimi), nimi },
+      g.kuvaus ? { kuvaus: g.kuvaus.slice(0, 1500) } : {}));
+    n++;
+  }
+  tallennaPisteet(); paivitaJalkiTila();
+  alert(`${tiedosto}: tuotu ${n} pistettä` + (L.length > n ? `, ${L.length - n} oli jo` : '') + '. Pisteet ovat kartalla ja vain tässä puhelimessa.');
+}
 
 // --- reikäloki ja Kala kiinni (vaihe 3; vain tässä puhelimessa)
 const PILKIT = {                        // Hannu 23.11.2026: "tee ja pommi, tasapaino (oletus)"
