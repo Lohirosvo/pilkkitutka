@@ -66,4 +66,11 @@ const uoma = V.PAIKAT.find(p => p.id === 'uomasyva'), du = K.etaisyysM(uoma.lat,
 ok(du > 80 && du < 150, `uoman syvänne ${Math.round(du)} m Romukivien reunasta (tarina: noin 100–110 m)`);
 const romu = V.PAIKAT.find(p => p.id === 'romu'), rk = [62 + 47 / 60 + 53.16 / 3600, 23 + 8 / 60 + 38.45 / 3600];
 ok(K.etaisyysM(romu.lat, romu.lon, rk[0], rk[1]) < 100, `Romukivien reuna ${Math.round(K.etaisyysM(romu.lat, romu.lon, rk[0], rk[1]))} m Hannun Romukivistä`);
+// v4 (1.1.2027): jää omasta mittauksesta, muuten päivämääräarvio
+const t1 = new Date('2027-01-01T12:00:00+02:00'), ms = s => Date.parse(s + 'T10:00:00+02:00');
+const j0 = V.jaaNyt(null, t1), j1 = V.jaaNyt({ t: ms('2026-12-13'), jaa_cm: 14 }, t1), j2 = V.jaaNyt({ t: ms('2026-12-31'), jaa_cm: 17 }, t1), j3 = V.jaaNyt({ t: ms('2026-03-20'), jaa_cm: 55 }, t1);
+ok(j0.tapa === 'arvio' && Math.abs(j0.m - 0.30) < 1e-9 && j1.tapa === 'mittauksesta' && Math.abs(j1.m - 0.232) < 0.003 && j2.tapa === 'mitattu' && j2.m === 0.17 && j3.tapa === 'arvio',
+   `jää 1.1.: arvio ${j0.m.toFixed(2)} m, mittauksesta 14 cm 13.12. -> ${j1.m.toFixed(2)} m, eilinen 17 cm sellaisenaan, viime talven mittaus ohitetaan`);
+const ym = V.top3({ t: t1, lumi: null, jarvi: null, saa: null, mittaus: { t: ms('2026-12-31'), jaa_cm: 17 } }), yi = V.top3({ t: t1, lumi: null, jarvi: null, saa: null });
+ok(Math.abs(ym.pilkki.find(x => x.id === 'romu').vesi_m - yi.pilkki.find(x => x.id === 'romu').vesi_m - 0.13) < 1e-9, 'mitattu jää muuttaa veden määrää jään alla');
 console.log('VIRHEITÄ:', virheita); process.exit(virheita ? 1 : 0);

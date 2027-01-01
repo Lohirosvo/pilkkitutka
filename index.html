@@ -419,9 +419,13 @@
    v036 (25.12.2026) – Malax Navigationsklubbin virtapaikkakartta: 4 uutta virtapaikkaa, Malskärshålet koko pituudeltaan, nimet kartasta (vaarat.js v6).
    v037 (26.12.2026) – kolmen paikan vertailu kartalla (vertailu.js): syvyys, matka, kulkuaika, virtaus, virtapaikat; järjestys tiedolla tai käsin.
    v038 (30.12.2026) – GPX-tuonti (Hannu: "Lisätään gpx tuonnit"; "tuon itse sitten mitä tuon"): Raportit › Tuo tiedostosta lukee myös .gpx:n reittipisteet omiksi pisteiksi.
+   v039 (1.1.2027) – tarkastuksen korjaukset (Hannu: "Tee loppuun asti"): Retkeen käsin syötetty jää on voimassa vain samalla alueella ja
+     24 h (aiemmin pysyvästi kaikilla alueilla), "Mittauksesta" nollaa myös tumman kohvan; omassa mittauksessa teräsjää ja kohvajää erikseen;
+     kelkka ja mönkijä vähintään 15 cm; Varpulan jää omasta mittauksesta ja alennus koko syksyn sarjasta; jään kasvu vain tämän talven
+     mittauksista; Kyrkösjärven vertailutaso MML 81,60 m N2000 = 81,07 m SYKE:n N43-asteikolla.
    Merkinnät koodissa: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio. */
 
-const VERSIO = 'v038';
+const VERSIO = 'v039';
 const DATA_URL = 'data/pilkki.json';
 
 // --- vakiot
@@ -636,9 +640,11 @@ function jaaKartassa(p) {
   }
   return paras && paras.d <= 6 ? Object.assign({ aika: jk.aika }, paras) : null;
 }
+/** Kuluvan talven (1.10. alkaen) mittaukset lähellä. v039: edellisen talven jää ei ole lähtö tämän talven kasvulle. */
 function mittauksetLahella(p, maxKm = 3) {
   if (!p) return [];
-  return MITTAUKSET.filter(m => m.lat != null && km(p.lat, p.lon, m.lat, m.lon) <= maxKm)
+  const talvi = kausiNyt();
+  return MITTAUKSET.filter(m => m.lat != null && kausiNyt(m.t) === talvi && km(p.lat, p.lon, m.lat, m.lon) <= maxKm)
     .sort((a, b) => a.t - b.t);
 }
 
@@ -878,33 +884,36 @@ function korttiMittaus(c) {
   const m = c.viimeisin;
   let h = `<h2>Oma mittaus</h2>
   <div class="rivi">
-    <div><label for="m-jaa">Jää (cm)</label><input id="m-jaa" type="number" inputmode="numeric" min="0" step="1"></div>
+    <div><label for="m-jaa">Teräsjää (cm)</label><input id="m-jaa" type="number" inputmode="numeric" min="0" step="1"></div>
+    <div><label for="m-kohvajaa">Kohvajää (cm)</label><input id="m-kohvajaa" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
     <div><label for="m-lumi">Lumi jäällä (cm)</label><input id="m-lumi" type="number" inputmode="numeric" min="0" step="1"></div>
   </div>
   <div class="rivi" style="margin-top:8px">
     <div><label for="m-laatu">Lumen laatu</label><select id="m-laatu">${Object.entries(LUMI).map(([k, l]) => `<option value="${k}" ${k === 'tiivis' ? 'selected' : ''}>${l.nimi} (~${l.rho} kg/m³)</option>`).join('')}</select></div>
-    <div style="flex:0 0 auto"><label for="m-kohva">Kohvaa</label><input id="m-kohva" type="checkbox"></div>
+    <div style="flex:0 0 auto"><label for="m-kohva">Vettä / sohjoa</label><input id="m-kohva" type="checkbox"></div>
   </div>
-  <div id="m-tulos" class="tulos">Syötä jää ja lumi – kohvaraja lasketaan heti.</div>
+  <div id="m-tulos" class="tulos">Syötä teräsjää ja lumi – kohvaraja lasketaan heti.</div>
   <div style="margin-top:8px"><button class="nappi" id="m-tallenna">Tallenna mittaus (GPS)</button></div>`;
-  if (m) h += `<p class="pieni">Viimeisin tässä lähellä: ${pvmKlo(m.t)} – jää ${fi(m.jaa_cm)} cm, lumi ${fi(m.lumi_cm)} cm${m.kohva ? ', kohvaa' : ''}.</p>`;
-  h += `<p class="pieni hiljainen">Kohvaraja ${tasoMerkki('laskettu')}: lumi painaa jään pinnan veden alle, kun lumi &gt; jää × (${V().vesi} − ${V().jaa}) / lumen tiheys (${onJarvi() ? 'makea vesi' : 'murtovesi'}). Tiheydet ${tasoMerkki('oletus')}. Mittaukset jäävät vain tähän puhelimeen.</p>`;
+  if (m) h += `<p class="pieni">Viimeisin tässä lähellä: ${pvmKlo(m.t)} – jää ${fi(m.jaa_cm)} cm${m.teras_cm != null ? ` (teräsjäätä ${fi(m.teras_cm)} cm)` : ' (teräsjäätä ei eroteltu)'}, lumi ${fi(m.lumi_cm)} cm${m.kohva ? ', vettä tai sohjoa' : ''}.</p>`;
+  h += `<p class="pieni hiljainen">Teräsjää = kirkas, yhtenäinen jää. Kohvajää = valkoinen tai harmaa jää sen päällä. Kantavuus lasketaan teräsjäästä, kohvaraja koko paksuudesta.</p>
+    <p class="pieni hiljainen">Kohvaraja ${tasoMerkki('laskettu')}: lumi painaa jään pinnan veden alle, kun lumi &gt; jää × (${V().vesi} − ${V().jaa}) / lumen tiheys (${onJarvi() ? 'makea vesi' : 'murtovesi'}). Tiheydet ${tasoMerkki('oletus')}. Mittaukset jäävät vain tähän puhelimeen.</p>`;
   $('k-mittaus').innerHTML = h;
   const paivita = () => {
-    const j = parseFloat($('m-jaa').value), l = parseFloat($('m-lumi').value), laatu = LUMI[$('m-laatu').value];
+    const teras = parseFloat($('m-jaa').value), j = teras + (parseFloat($('m-kohvajaa').value) || 0), l = parseFloat($('m-lumi').value), laatu = LUMI[$('m-laatu').value];
     const el = $('m-tulos');
-    if (!isFinite(j) || j <= 0) { el.className = 'tulos'; el.textContent = 'Syötä jää ja lumi – kohvaraja lasketaan heti.'; return; }
+    if (!isFinite(j) || j <= 0) { el.className = 'tulos'; el.textContent = 'Syötä teräsjää ja lumi – kohvaraja lasketaan heti.'; return; }
     const raja = kohvaraja(j, laatu.rho);
     const yli = isFinite(l) && l >= raja;
     el.className = 'tulos' + (yli ? ' yli' : '');
     el.innerHTML = `Kohvaraja: lunta enintään <b>${fi(raja)} cm</b> (${laatu.nimi}).` +
       (isFinite(l) ? (yli ? ` Nyt ${fi(l)} cm – <b>reiät tulvivat todennäköisesti</b>.` : ` Nyt ${fi(l)} cm – pinta pysyy veden yläpuolella.`) : '');
   };
-  ['m-jaa', 'm-lumi', 'm-laatu'].forEach(id => $(id).addEventListener('input', paivita));
+  ['m-jaa', 'm-kohvajaa', 'm-lumi', 'm-laatu'].forEach(id => $(id).addEventListener('input', paivita));
   $('m-tallenna').onclick = () => {
-    const j = parseFloat($('m-jaa').value), l = parseFloat($('m-lumi').value);
-    if (!isFinite(j) || j <= 0) return alert('Syötä jään paksuus.');
-    const rivi = { t: Date.now(), jaa_cm: j, lumi_cm: isFinite(l) ? l : 0, lumi_laatu: $('m-laatu').value, kohva: $('m-kohva').checked };
+    const teras = parseFloat($('m-jaa').value), kohvaJaa = Math.max(0, parseFloat($('m-kohvajaa').value) || 0), j = teras + kohvaJaa, l = parseFloat($('m-lumi').value);
+    if (!isFinite(teras) || teras < 0 || j <= 0) return alert('Syötä teräsjään paksuus (0, jos on vain kohvajäätä).');
+    // jaa_cm = koko paksuus (kohvaraja, kasvu, valo), teras_cm = kantavuus (v039; vanhoissa mittauksissa ei ole)
+    const rivi = { t: Date.now(), jaa_cm: j, teras_cm: teras, lumi_cm: isFinite(l) ? l : 0, lumi_laatu: $('m-laatu').value, kohva: $('m-kohva').checked };
     const tallenna = (lat, lon, tark, gps) => {
       Object.assign(rivi, { lat, lon, tarkkuus_m: tark, gps });
       MITTAUKSET.push(rivi);
@@ -1236,7 +1245,7 @@ function korttiKausi() {
   let vaatimus = null;
   if (PRr) {
     const R = ASET.retki || {}, idt = R.kaytossa || PRr.OLETUS_KAYTOSSA;
-    const v = PRr.VALINEET.filter(x => idt.includes(x.id)).map(x => ({ n: x.nimi.split(' ')[0].replace(/\+$/, ''), cm: PRr.vaadittuJaa((R.massat && R.massat[x.id]) || x.massa) })).filter(x => x.cm);
+    const v = PRr.VALINEET.filter(x => idt.includes(x.id)).map(x => ({ n: x.nimi.split(' ')[0].replace(/\+$/, ''), cm: PRr.vaadittuJaaValineelle(x, (R.massat && R.massat[x.id]) || x.massa) })).filter(x => x.cm);
     if (v.length) {
       const a = Math.min(...v.map(x => x.cm)), b = Math.max(...v.map(x => x.cm));
       vaatimus = { y: b, teksti: `välineesi: ${fi(a, 1)}${b - a >= 0.05 ? '–' + fi(b, 1) : ''} cm tehollista (IL)` };
@@ -1297,7 +1306,7 @@ function korttiMittaukset() {
     h += '<table><tr><th>Aika</th><th>Jää</th><th>Lumi</th><th>Kohva</th><th></th></tr>';
     MITTAUKSET.slice().sort((a, b) => b.t - a.t).forEach(m => {
       h += `<tr><td>${pvmKlo(m.t)}<br><span class="pieni hiljainen">${m.lat != null ? fi(m.lat, 4) + ', ' + fi(m.lon, 4) + (m.gps ? '' : ' (ei GPS)') : 'ei sijaintia'}</span></td>
-        <td>${fi(m.jaa_cm)}</td><td>${fi(m.lumi_cm)}</td><td>${m.kohva ? 'kyllä' : ''}</td>
+        <td>${fi(m.jaa_cm)}${m.teras_cm != null && m.teras_cm !== m.jaa_cm ? `<br><span class="pieni hiljainen">teräs ${fi(m.teras_cm)}</span>` : ''}</td><td>${fi(m.lumi_cm)}</td><td>${m.kohva ? 'kyllä' : ''}</td>
         <td><button class="nappi toissijainen" style="min-height:40px;padding:4px 10px" data-poista="${m.t}">Poista</button></td></tr>`;
     });
     h += '</table>';
@@ -2519,9 +2528,30 @@ function paivitaMittajana() {
 // sääennusteen mukaan (varpula.js). Paikat julkisessa koodissa Hannun valinnalla.
 let VTOP = null;
 const lause = t => /[.!?]$/.test(t) ? t : t + '.';
+/** Varpulan vedenkorkeus koko syksystä: 120 vrk:n tuore sarja + pitkä historiasarja. v039: pelkästä tuoreesta sarjasta syksyn huippu
+ *  putosi pois maalis–huhtikuussa, jolloin alennus jäi pieneksi tai puuttui (kevät 2024: 15.4. virhe 0,55 m). */
+function varpulaJarvi() {
+  const J = DATA && (DATA.jarvet || []).find(j => j.tunnus === 'varpula'); if (!J) return null;
+  const S = PL.paivaSarja(J.paivat, J.historia && J.historia.sarja), raja = Date.now() - 300 * 864e5;
+  return Object.assign({}, J, { paivat: S.filter(x => x[0] >= raja).map(([t, v]) => [new Date(t).toISOString().slice(0, 10), v]) });
+}
+/** Viimeisin oma jäämittaus tai reiän jää Varpulasta (lähin järvi = Varpula, enintään 3 km keskipisteestä), tämä talvi. */
+function varpulaMittaus() {
+  const a = ALUEET.varpula, talvi = kausiNyt();
+  const on = x => x && x.jaa_cm != null && isFinite(x.jaa_cm) && x.lat != null && kausiNyt(x.t) === talvi
+    && km(a.lat, a.lon, x.lat, x.lon) <= 3 && (jarviLahin(x.lat, x.lon) || {}).tunnus === 'varpula';
+  const m = MITTAUKSET.concat(REIAT).filter(on).sort((p, q) => q.t - p.t)[0];
+  return m ? { t: m.t, jaa_cm: m.jaa_cm } : null;
+}
+function varpulaJaaTeksti(J) {
+  const nyt = `${fi(J.m * 100)} cm`;
+  if (J.tapa === 'mitattu') return `jää ${nyt} (oma mittaus ${pvmLyhyt(J.t)})`;
+  if (J.tapa === 'mittauksesta') return `jää noin ${nyt} (mittasit ${fi(J.cm)} cm ${pvmLyhyt(J.t)}, kasvu arvio)`;
+  return `jää noin ${nyt} – pelkkä arvio päivämäärästä, ei mittausta`;
+}
 function paivitaVarpula() {
   const el = $('k-varpula'), varpula = ASET.alue === 'varpula' && typeof Varpula !== 'undefined';
-  VTOP = varpula ? Varpula.top3({ t: new Date(), lumi: DATA && DATA.lumi, jarvi: DATA && (DATA.jarvet || []).find(j => j.tunnus === 'varpula'),
+  VTOP = varpula ? Varpula.top3({ t: new Date(), lumi: DATA && DATA.lumi, jarvi: varpulaJarvi(), mittaus: varpulaMittaus(),
     saa: DATA && (DATA.saa || []).find(s => s.jarvi === 'varpula') }) : null;
   if (VTOP) for (const v of [...VTOP.ismete, ...VTOP.pilkki]) v.heikko = v.paino < 0.1;
   if (KARTTA) { KARTTA.vinkit = VTOP ? [...VTOP.ismete, ...VTOP.pilkki] : []; KARTTA.piirra(); }
@@ -2536,7 +2566,7 @@ function paivitaVarpula() {
     <p style="margin:8px 0 2px"><b style="color:#ef6c00">Ismete</b></p><ol class="vinkit">${VTOP.ismete.map(rivi).join('')}</ol>
     <p style="margin:8px 0 2px"><b style="color:#8e24aa">Pilkki</b></p><ol class="vinkit">${VTOP.pilkki.map(rivi).join('')}</ol>
     <p class="pieni">${T.alennus ? `Pinta laskenut syksystä ${fi(T.alennus.m, 2)} m (SYKE, ${esc(pvmFi(T.alennus.pvm))})` : 'Vedenkorkeustieto puuttuu (oletetaan täysi allas)'}
-      · jää noin ${fi(T.jaa_m, 1)} m (arvio päivämäärästä) · ${esc(T.lumi.teksti)}
+      · ${esc(varpulaJaaTeksti(T.jaa))} · ${esc(T.lumi.teksti)}
       ${T.saa ? ` · Sää 48 h: ${T.saa.suoja ? `suojasää, ${T.saa.tunteja} h yli 0 °C` : `${T.saa.tunteja} h yli 0 °C`}.` : ''}</p>
     ${varoitukset.length ? `<p class="pieni"><b>Jää:</b> ${varoitukset.map(esc).join(' ')} Tarkista jää aina itse.</p>` : ''}
     <p class="pieni hiljainen">Napauta riviä: kartta siirtyy paikalle. Merkit kartalla: oranssi I = ismete, violetti P = pilkki.</p>`;
@@ -2663,7 +2693,7 @@ function korttiSaannot() {
 // ---- Retki: kulkuväline ja lähtöaika (v010; Hannun Gemini-työkalu "Pilkkilogistiikka Pro 3.1" ennusteella, retki.js)
 const PR = window.PilkkiRetki;
 const RETKI_OLETUS = { kohde: '', km: 3, lahto: 'sij', lahtoMs: null, tunnit: 4, kuorma: 'keski', laji: 'ahven', syvyys: 5,
-  kaytossa: null, massat: {}, jaa: null, tumma: null, lumi: null, sohjo: null,
+  kaytossa: null, massat: {}, jaa: null, tumma: null, lumi: null, sohjo: null, jaaT: null, jaaAlue: null,
   auto: { tyyppi: 'diesel', km: 140, kulutus: 6.0, hinta: 1.75, karry: 'ei' }, bensa: 1.85 };
 ASET.retki = Object.assign({}, RETKI_OLETUS, ASET.retki || {});
 ASET.retki.auto = Object.assign({}, RETKI_OLETUS.auto, ASET.retki.auto || {});
@@ -2699,18 +2729,32 @@ function retkiPimeat(lat, lon) {
     return out;
   };
 }
-/** Jää- ja lumilähtötiedot: käsin syötetty > oma mittaus 5 km / 7 vrk > jäämalli (meri, kokonaispaksuus [O]). */
+const RETKI_JAA_H = 24;   // käsin syötetyn jään voimassaolo [O]
+/** Käsin syötetty jää on voimassa vain alueella, jolle se syötettiin, ja 24 h. v039: aiemmin se jäi voimaan pysyvästi kaikille alueille
+ *  ja ohitti tuoreen mittauksen. Vanhentunut poistetaan; palauttaa kuvauksen poistetusta tai ''. */
+let RETKI_JAA_POISTETTU = '';
+function siivoaRetkiJaa() {
+  const R = ASET.retki;
+  if (R.jaa == null && R.tumma == null && R.lumi == null && R.sohjo == null) return;
+  if (R.jaaT && R.jaaAlue === ASET.alue && Date.now() - R.jaaT < RETKI_JAA_H * 3600e3) return;
+  const osat = [R.jaa != null ? `teräsjää ${fi(R.jaa)} cm` : '', R.tumma ? `tumma kohva ${fi(R.tumma)} cm` : ''].filter(Boolean);
+  RETKI_JAA_POISTETTU = osat.length ? `Aiemmin syötetty ${osat.join(', ')}${R.jaaT ? ` (${aikaFi(R.jaaT, { day: 'numeric', month: 'numeric' })}${ALUEET[R.jaaAlue] ? ', ' + ALUEET[R.jaaAlue].nimi : ''})` : ''} poistettiin: voimassa vain samalla alueella ${RETKI_JAA_H} h.` : '';
+  nollaaRetkiJaa();
+}
+function nollaaRetkiJaa() { Object.assign(ASET.retki, { jaa: null, tumma: null, lumi: null, sohjo: null, jaaT: null, jaaAlue: null }); tallennaRetki(); }
+/** Jää- ja lumilähtötiedot: käsin syötetty (sama alue, 24 h) > oma mittaus 5 km / 7 vrk > jäämalli (meri, kokonaispaksuus [O]). */
 function retkiJaa(kohde, lahto) {
+  siivoaRetkiJaa();
   const R = ASET.retki, tuore = p => p ? mittauksetLahella(p, 5).filter(x => Date.now() - x.t < 7 * 864e5).pop() : null;
   const mk = tuore(kohde), ml = mk ? null : tuore(lahto), m = mk || ml, ref = mk ? kohde : lahto;
-  const out = { jaa: null, lumi: 0, sohjo: 0, laatu: 'tiivis', lahde: '' };
-  if (m) Object.assign(out, { jaa: m.jaa_cm, lumi: m.lumi_cm || 0, sohjo: m.kohva ? 3 : 0, laatu: m.lumi_laatu || 'tiivis',
+  const out = { jaa: null, lumi: 0, sohjo: 0, laatu: 'tiivis', lahde: '', eiEroteltu: false };
+  if (m) Object.assign(out, { jaa: m.teras_cm != null ? m.teras_cm : m.jaa_cm, eiEroteltu: m.teras_cm == null, lumi: m.lumi_cm || 0, sohjo: m.kohva ? 3 : 0, laatu: m.lumi_laatu || 'tiivis',
     lahde: `oma mittaus ${aikaFi(m.t, { day: 'numeric', month: 'numeric' })}, ${fi(km(ref.lat, ref.lon, m.lat, m.lon), 1)} km ${mk ? 'kohteesta' : 'lähtöpaikasta'}` });
   else if (!onJarvi() && kohde) {
     const jm = jaaMallissa(kohde);
     if (jm && !jm.eiNae && jm.paksuus && jm.paksuus[jm.i] != null) Object.assign(out, { jaa: Math.round(jm.paksuus[jm.i]), lahde: 'Copernicus-jäämalli (kokonaispaksuus, ei teräsjää – mittaa) [O]' });
   }
-  if (R.jaa != null) { out.jaa = R.jaa; out.lahde = 'syötit itse'; }
+  if (R.jaa != null) { out.jaa = R.jaa; out.lahde = `syötit itse ${aikaFi(R.jaaT, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}, voimassa ${RETKI_JAA_H} h`; out.eiEroteltu = false; }
   if (R.lumi != null) out.lumi = R.lumi;
   if (R.sohjo != null) out.sohjo = R.sohjo;
   out.teho = out.jaa == null ? null : PR.tehollinenJaa(out.jaa, R.tumma || 0);
@@ -2748,8 +2792,10 @@ function korttiRetki(c) {
       <div><label for="rt-tumma">Tumma kohvajää</label><input id="rt-tumma" type="number" inputmode="decimal" min="0" max="80" value="${R.tumma || ''}" placeholder="0"></div>
       <div><label for="rt-lumi">Lunta cm</label><input id="rt-lumi" type="number" inputmode="decimal" min="0" max="100" value="${J.lumi}"></div>
       <div><label for="rt-sohjo">Sohjoa cm</label><input id="rt-sohjo" type="number" inputmode="decimal" min="0" max="40" value="${J.sohjo}"></div></div>
-    <p class="pieni hiljainen" style="margin:2px 0">Jää: ${esc(J.lahde || 'ei mittausta lähellä – syötä')}${R.jaa != null || R.lumi != null || R.sohjo != null ? ' <button class="nappi toissijainen pieni" id="rt-nollaa">Mittauksesta</button>' : ''}.
+    <p class="pieni hiljainen" style="margin:2px 0">Jää: ${esc(J.lahde || 'ei mittausta lähellä – syötä')}${R.jaa != null || R.tumma != null || R.lumi != null || R.sohjo != null ? ' <button class="nappi toissijainen pieni" id="rt-nollaa">Mittauksesta</button>' : ''}.
       Tehollinen = teräsjää + ½ jäähän kiinni jäätynyttä tummaa kohvajäätä; valkoista ei lasketa (Ilmatieteen laitos).</p>
+    ${RETKI_JAA_POISTETTU ? `<p class="pieni" style="margin:2px 0;border-left:4px solid ${HAITTA_VARI[1]};padding-left:8px">${esc(RETKI_JAA_POISTETTU)}</p>` : ''}
+    ${J.eiEroteltu ? `<p class="pieni" style="margin:2px 0;border-left:4px solid ${HAITTA_VARI[2]};padding-left:8px"><b>Mittauksessa ei eroteltu teräsjäätä.</b> Jos jäästä osa on kohvaa, luku on liian suuri: syötä teräsjää itse.</p>` : ''}
     <div class="rivi"><div><label for="rt-kuorma">Kuorma</label>${valinta('rt-kuorma', [['kevyt', 'Kevyt (reppu + kaira)'], ['keski', 'Keski (ahkio + luotain)'], ['raskas', 'Raskas (teltta, kamiina, 2 hlö)']], R.kuorma)}</div></div>`;
   // reitti linnuntietä ja tunnetut vaarat (Petolahti, Åminne, omat vaarapisteet, mitatut salmet)
   if (kohde && lahto) {
@@ -2794,7 +2840,7 @@ function korttiRetki(c) {
       · purevuus ${fi(Math.min(r.hyyMeno ?? 99, r.hyyPaluu ?? 99))} °C · 30 / 60 min: ${fi(r.etenema30, 1)} / ${fi(r.etenema60, 1)} km${r.kulut ? ` · ${fi(r.kulut.yht, 1)} €` : ''}</div>`).join('')}</div>`;
   h += `<details><summary>Kulkuvälineet ja massat</summary>
       <p class="pieni hiljainen">Oletuksena käytössä nastakengät + ahkio, potkukelkka ja sähköpyörä + ahkio. Massa = väline + kuljettaja + varusteet. Vaadittu jää: Ilmatieteen laitoksen taulukko (20 cm / 2,0 t … 100 cm / 48 t),
-        alle 2 t Goldin kaava h = √(m/5) [L], jalan vähintään 5 cm (SUH). Mönkijän kuivapaino 332 kg (Polaris) [T], muut [O].
+        alle 2 t Goldin kaava h = √(m/5) [L], jalan vähintään 5 cm (SUH), moottorikelkka ja mönkijä vähintään 15 cm (Kotitapaturma.fi). Mönkijän kuivapaino 332 kg (Polaris) [T], muut [O].
         30 / 60 min = kuinka kauas ehdit rantaan saapumisesta, kun purku ja käynnistys (${PR.VALINEET.map(v => fi(v.purku)).join('/')} min, Gemini [O]) on vähennetty; moottorilla rannan läheltä enintään 20 km/h.</p>
       ${PR.VALINEET.map(v => `<div class="rivi rt-valine"><label class="kytkin"><input type="checkbox" data-rt-v="${v.id}" ${(R.kaytossa || PR.OLETUS_KAYTOSSA).includes(v.id) ? 'checked' : ''}> ${esc(v.nimi)}</label>
         <input type="number" inputmode="numeric" min="50" max="3000" data-rt-m="${v.id}" value="${R.massat[v.id] || v.massa}" aria-label="massa kg (${esc(v.nimi)})"><span class="pieni">kg</span></div>`).join('')}</details>
@@ -2819,7 +2865,8 @@ function korttiRetki(c) {
     <p class="pieni hiljainen">Ei kerro, kantaako jää: ohje on suurin sallittu massa ehjälle, tasalaatuiselle jäälle. Halkeamalla kantavuus puolittuu ja risteävillä halkeamilla neljännes (Ilmatieteen laitos). Mittaa jää kulkiessa.
       Purevuus kulkiessa: tuuli ja oma nopeus yhdessä, FMI:n pakkasvaroituksen tasot −25 / −35 / −40 °C (Keski-Suomi).</p>`;
   el.innerHTML = h;
-  const aseta = (k, v) => { R[k] = v; tallennaRetki(); korttiRetki(konteksti()); };
+  const aseta = (k, v) => { R[k] = v; if (k === 'jaa' || k === 'tumma' || k === 'lumi' || k === 'sohjo') { R.jaaT = Date.now(); R.jaaAlue = ASET.alue; RETKI_JAA_POISTETTU = ''; }
+    tallennaRetki(); korttiRetki(konteksti()); };
   const luku = (id, min, max) => { const x = parseFloat(String($(id).value).replace(',', '.')); return isFinite(x) && x >= min && x <= max ? x : null; };
   $('rt-lahto').onchange = e => aseta('lahto', e.target.value);
   $('rt-kohde').onchange = e => aseta('kohde', e.target.value);
@@ -2831,7 +2878,7 @@ function korttiRetki(c) {
   $('rt-tumma').onchange = () => aseta('tumma', luku('rt-tumma', 0, 80));
   $('rt-lumi').onchange = () => aseta('lumi', luku('rt-lumi', 0, 100));
   $('rt-sohjo').onchange = () => aseta('sohjo', luku('rt-sohjo', 0, 40));
-  if ($('rt-nollaa')) $('rt-nollaa').onclick = () => { R.jaa = R.lumi = R.sohjo = null; tallennaRetki(); korttiRetki(konteksti()); };
+  if ($('rt-nollaa')) $('rt-nollaa').onclick = () => { nollaaRetkiJaa(); RETKI_JAA_POISTETTU = ''; korttiRetki(konteksti()); };
   $('rt-laji').onchange = e => aseta('laji', e.target.value);
   $('rt-syv').onchange = e => aseta('syvyys', +e.target.value);
   $('rt-karry').onchange = e => { R.auto = Object.assign({}, R.auto, { karry: e.target.value }); tallennaRetki(); korttiRetki(konteksti()); };
@@ -3177,10 +3224,12 @@ const ALUEET = {
   hirvijarvi: { nimi: 'Hirvijärvi', tyyppi: 'jarvi', lat: 62.8049, lon: 23.0947, kartta: { lat: 62.8049, lon: 23.0947, z: 12.5 }, syvyys: 'hirvijarvi',
     karttaTasoCm: 8870, karttaTasoNimi: 'C-MAP-kartantekokorkeus 88,70 m',
     saannostely: 'Säännöstelyväli 4,7 m (ELY); peruskartta 1983: rajat 84,14–88,84 m. Pinta-ala 15,3 km², suurin syvyys 6,5 m (ELY)' },
-  // v035: C-MAP-kartta tehty samaan korkoon kuin MML:n maastokartta (Hannu 20.12.2026). Luku 81,30 m Järviwikistä [O] – vaihda, jos kartassa on muu.
-  // Oletus [O]: sama asteikko kuin SYKE:n asemalla 2691. Säännöstelyrajat N43+79,25 ja N43+81,25, 6,4 km², noin 6 m [T Järviwiki].
+  // v035: C-MAP-kartta tehty samaan korkoon kuin MML:n maastokartta (Hannu 20.12.2026). v039: maastokartassa lukee 81,6 (Hannun kuva 1.1.2027).
+  // Maastokartta on N2000 [L: Varpulan uusi kartta 92,3 = SYKE N43 91,8 + 0,54], SYKE:n asema 2691 N43, tasokorjaus N2000 +53 cm
+  // [T Hydrologiarajapinta VedenkTasoTieto 1.1.2027] -> SYKE:n asteikolla 81,60 − 0,53 = 81,07 m. Ei pidä verrata 81,60:aa suoraan SYKE:n lukemaan.
+  // Säännöstelyrajat N43+79,25 ja N43+81,25, 6,4 km², noin 6 m [T Järviwiki].
   kyrkosjarvi: { nimi: 'Kyrkösjärvi', tyyppi: 'jarvi', lat: 62.7417, lon: 22.80569, kartta: { lat: 62.7425, lon: 22.8035, z: 12.7 }, syvyys: 'kyrkosjarvi',
-    karttaTasoCm: 8130, karttaTasoNimi: 'kartantekokorkeus 81,30 m (arvio)',
+    karttaTasoCm: 8107, karttaTasoNimi: 'maastokartan 81,60 m N2000 (= 81,07 m SYKE:n N43-asteikolla)',
     saannostely: 'Säännöstelyrajat 79,25–81,25 m (N43), väli 2 m. Pinta-ala ylärajalla 6,4 km², suurin syvyys noin 6 m (Järviwiki)' },
 };
 if (!ALUEET[ASET.alue]) ASET.alue = 'meri';

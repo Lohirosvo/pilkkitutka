@@ -1,9 +1,13 @@
 // Pilkkitutka v010: retki.js – jään vaatimus massasta (FMI), hyytävyys kulkiessa, paluu ennusteella, lähtöikkuna
 const R = require(__dirname + '/../retki.js');
 let virheita = 0; const ok = (e, t) => { console.log((e ? 'OK   ' : 'VIRHE ') + t); if (!e) virheita++; };
-const near = (a, b, d) => Math.abs(a - b) <= d;
+const near = (a, b, d) => Math.abs(a - b) <= d, V0 = id => R.VALINEET.find(v => v.id === id);
 ok(R.vaadittuJaa(100) === 5 && near(R.vaadittuJaa(530), 10.3, 0.05) && near(R.vaadittuJaa(2000), 20, 1e-9) && near(R.vaadittuJaa(3000), 25, 1e-9) && near(R.vaadittuJaa(2500), 22.5, 1e-9) && R.vaadittuJaa(60000) === null,
   `vaadittu jää: 100 kg ${R.vaadittuJaa(100)} cm (SUH 5), 530 kg ${R.vaadittuJaa(530).toFixed(1)} cm, 2 t 20 cm, 3 t 25 cm (FMI-taulukko)`);
+// v013 (1.1.2027): kelkka ja mönkijä vähintään 15 cm (Kotitapaturma.fi / SUH), raskaampi massa taulukosta, jalan ja pyörällä ennallaan
+ok(R.VALINEET.filter(v => v.moottori).every(v => R.vaadittuJaaValineelle(v, v.massa) === 15) && R.vaadittuJaaValineelle(V0('monkija'), 2500) === 22.5
+   && near(R.vaadittuJaaValineelle(V0('pyora'), 170), 5.83, 0.01) && R.arvioi(V0('kelkka_kevyt'), { km: 2, jaaCm: 14, lumi: 3, sohjo: 0, lahtoMs: 0, tunnit: 1 }).jaaTila === 'ei',
+  'moottorivälineet vähintään 15 cm; 14 cm -> ohje ei täyty; sähköpyörä 5,8 cm ennallaan');
 ok(R.tehollinenJaa(20, 10) === 25, 'tehollinen = teräsjää + ½ tummaa kohvajäätä');
 ok(near(R.hyytavyys(-15, 10), -26.9, 0.3) && R.hyytavyys(-15, 1) === -15 && R.hyytavyys(12, 10) === 12, `purevuus −15 °C, 10 m/s: ${R.hyytavyys(-15, 10).toFixed(1)} °C (Yle/FMI: "lähes −30")`);
 ok(near(R.kulkuTuuli(0, 0, 0, 36), 15, 1e-9) && near(R.kulkuTuuli(6, 0, 0, 36), 21, 1e-9) && near(R.kulkuTuuli(6, 0, 180, 36), 9, 1e-9),
@@ -20,7 +24,7 @@ const pohja = { km: 6, suunta: 0, jaaCm: 22, lumi: 5, sohjo: 0, kohvaRaja: 18, k
   aurinko: (a, b) => [{ alku: Date.UTC(2026, 10, 25, 13, 30), loppu: Date.UTC(2026, 10, 26, 5, 30) }].filter(p => p.loppu > a && p.alku < b),
   auto: { km: 140, kulutus: 6.0, hinta: 1.75, karry: 'kuomu' }, bensa: 1.85 };
 const aamu = R.arvioi(V('monkija'), Object.assign({}, pohja, { lahtoMs: Date.UTC(2026, 10, 25, 7) }));
-ok(aamu.jaaTila === 'täyttyy' && near(aamu.vaad, 10.3, 0.1) && near(aamu.vaadHalkeama, 14.6, 0.1), `mönkijä 530 kg: vaatii ${aamu.vaad.toFixed(1)} cm, halkeamalla ${aamu.vaadHalkeama.toFixed(1)} cm; 22 cm -> ${aamu.jaaTila}`);
+ok(aamu.jaaTila === 'täyttyy' && aamu.vaad === 15 && near(aamu.vaadHalkeama, 21.2, 0.1), `mönkijä 530 kg: vaatii ${aamu.vaad.toFixed(1)} cm, halkeamalla ${aamu.vaadHalkeama.toFixed(1)} cm; 22 cm -> ${aamu.jaaTila}`);
 ok(near(aamu.sade.lumiCm, 4, 1e-9) && aamu.lumiPaluu === 9 && aamu.paluuMin > aamu.menoMin && aamu.huom.some(h => /4 cm uutta lunta/.test(h.teksti)),
   `pyynnin aikana 4 cm uutta lunta: paluu ${aamu.paluuMin.toFixed(0)} min vs meno ${aamu.menoMin.toFixed(0)} min`);
 ok(aamu.hyyMeno > aamu.hyyPaluu + 2,
@@ -33,7 +37,7 @@ ok(ilta.pimeaPaluu && ilta.huom.some(h => /vesi- tai räntäsadetta/.test(h.teks
 const kohva = R.arvioi(V('jalka'), Object.assign({}, pohja, { lumi: 15, lahtoMs: Date.UTC(2026, 10, 25, 7) }));
 ok(kohva.huom.some(h => /kohvaraja/.test(h.teksti)), 'uusi lumi ylittää kohvarajan: varoitus (15 + 4 > 18)');
 const ohut = R.arvioi(V('kelkka_iso'), Object.assign({}, pohja, { jaaCm: 9, lahtoMs: Date.UTC(2026, 10, 25, 7) }));
-const niukka = R.arvioi(V('monkija'), Object.assign({}, pohja, { jaaCm: 11, lahtoMs: Date.UTC(2026, 10, 25, 7) }));
+const niukka = R.arvioi(V('monkija'), Object.assign({}, pohja, { jaaCm: 16, lahtoMs: Date.UTC(2026, 10, 25, 7) }));
 ok(ohut.jaaTila === 'ei' && niukka.jaaTila === 'niukka' && R.arvioi(V('jalka'), Object.assign({}, pohja, { jaaCm: null, lahtoMs: t0 })).jaaTila === 'tuntematon', 'jää: ei / niukka / tuntematon');
 const potk = R.arvioi(V('potkuri'), Object.assign({}, pohja, { lumi: 12, lahtoMs: Date.UTC(2026, 10, 25, 7) }));
 ok(!potk.huom.some(h => /menossa/.test(h.teksti)) && /paluulla uppoaa lumeen/.test(potk.huom.map(h => h.teksti).join()), 'potkukelkka: menee 12 cm lumessa, paluulla 16 cm -> uppoaa');

@@ -58,6 +58,7 @@ Poikkeus Hannun päätöksellä 29.11.2026: `pilkkitutka_raippaluoto_tuonti.json
 - `testaa_valimuisti.js`: service worker poistaa vain omat välimuistinsa (Cache Storage on yhteinen koko lohirosvo.github.io:lle)
 - `testaa_vertailu.js`, `testaa_vertailu_sivu.py`: syvyysvälin puoli (matalikko, syvänne, saari, aineiston reuna), järjestys, varoitukset; napautus, siirto ja tallennus selaimessa
 - `testaa_lumivaihe.py`: lumen aluevesiarvo (SYKE LumiAlue, Kyrönjoki) valerajapinnalla
+- `testaa_jaatieto_sivu.py`: jäätiedon tuoreus ja alue (Retken käsin syötetty jää 24 h ja sama alue, teräsjää erikseen, Varpulan jää mittauksesta)
 - `testaa_jaatymishavainto.py`: jäätymishavainto (koordinaatit, tallennus puhelimeen, paikka, jään kasvu nollasta)
 
 Koodin lataus (push) → testit → haku → julkaisu. Kaatuneet testit = ei julkaisua (punainen ajo).
@@ -68,5 +69,7 @@ punainen ajo korjataan ennen seuraavaa ajastettua ajoa (enintään 6 h).
 
 - Versio: `VERSIO` index.html:ssä ja `sw.js`:ssä samat. Muutokset tiedostojen alun kommenteissa (miksi, kenen pyynnöstä).
 - Merkinnät koodissa ja teksteissä: [T] tarkistettu lähteestä, [L] laskettu, [O] oletus/arvio.
+- Korkeusjärjestelmät: SYKE:n tekojärvien lukemat ovat N43 (tasokorjaus N2000: Kyrkösjärvi +53, Hirvijärvi ja Varpula +54 cm, Hydrologiarajapinta
+  VedenkTasoTieto 1.1.2027), MML:n nykyinen maastokartta N2000. Kartan lukemaa ei verrata suoraan SYKE:n lukemaan.
 - Salasanoja tai avaimia ei kirjoiteta koodiin eikä keskusteluihin.
 - Muutokset tehdään pieninä, testattuina versioina; toimivaa koodia ei siivota erikseen, vaan silloin kun kohtaa muutenkin muutetaan.

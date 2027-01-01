@@ -1,4 +1,6 @@
-/* Pilkkitutka – varpula.js v3 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
+/* Pilkkitutka – varpula.js v4 (1.1.2027): jää omasta mittauksesta (mitattu + päivämääräkäyrän kasvu mittauksen jälkeen [O]),
+ *   päivämääräarvio vain, jos tämän talven mittausta ei ole. 13.12.2026 arvio oli 21 cm, Hannu mittasi 10–14 cm.
+ * v3 (12.12.2026): Varpulan tekojärven top 3 -arvaus ismeteelle ja pilkille erikseen.
  * v3 (Hannu 12.12.2026: "Voitto24 oli kisan paras paikka eli voittopaikka. Se vaeltaa veden korkeuden mukaan siinä
  *   alueella." "Tarkka reikä." "Pinta laskee niin kartalla syvemmälle." Kisa "24. maaliskuuta 2024 ja on samaan aikaan joka
  *   vuosi viikonloppuna"): eteläaltaan paikka vaeltaa rinteellä niin, että jään alla on aina sama vesi kuin voittoreiässä
@@ -92,6 +94,17 @@
     for (let i = 1; i < P.length; i++) if (d <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (d - P[i - 1][0]) / (P[i][0] - P[i - 1][0]);
     return 0.5;
   }
+  /** Jään paksuus nyt: oma mittaus { t (ms), jaa_cm } samalta talvelta + käyrän kasvu sen jälkeen, muuten päivämääräarvio.
+   *  -> { m, tapa: 'mitattu' (enintään 3 vrk vanha) | 'mittauksesta' | 'arvio', t, cm } */
+  function jaaNyt(mittaus, t) {
+    const d = kausiPaiva(kkpp(t)), arvio = jaaArvio(d);
+    if (!mittaus || !(mittaus.jaa_cm >= 0) || !(mittaus.t <= t.getTime())) return { m: arvio, tapa: 'arvio' };
+    const vrk = (t.getTime() - mittaus.t) / 864e5, dm = kausiPaiva(kkpp(new Date(mittaus.t)));
+    if (vrk > 200 || dm > d) return { m: arvio, tapa: 'arvio' };   // edellisen talven mittaus
+    const pohja = { t: mittaus.t, cm: mittaus.jaa_cm };
+    if (vrk <= 3) return Object.assign({ m: mittaus.jaa_cm / 100, tapa: 'mitattu' }, pohja);
+    return Object.assign({ m: mittaus.jaa_cm / 100 + Math.max(0, arvio - jaaArvio(dm)), tapa: 'mittauksesta' }, pohja);
+  }
   /** Toteutunut alennus (m): syksyn huippu (1.10.–15.12.) − viimeisin. paivat = [[pvm, cm], …]. */
   function alennus(paivat, t) {
     if (!paivat || !paivat.length) return null;
@@ -143,11 +156,11 @@
     return { lat: L[0], lon: L[1], syv: L[2], paa: 'syva' };
   }
 
-  /** Top 3 ismeteelle ja pilkille. syote: { t: Date, lumi, jarvi (pilkki.json jarvet-rivi), saa (saa-rivi) }. */
+  /** Top 3 ismeteelle ja pilkille. syote: { t: Date, lumi, jarvi (pilkki.json jarvet-rivi), saa (saa-rivi), mittaus ({ t, jaa_cm } tai null) }. */
   function top3(syote) {
     const t = syote.t || new Date(), d = kausiPaiva(kkpp(t));
     const A = alennus(syote.jarvi && syote.jarvi.paivat, t), alennusM = A ? A.m : 0;
-    const jaa = jaaArvio(d), L = lumiTila(syote.lumi, t), S = suojasaa(syote.saa, t);
+    const J = jaaNyt(syote.mittaus, t), jaa = J.m, L = lumiTila(syote.lumi, t), S = suojasaa(syote.saa, t);
     const happiAika = Math.max(0, Math.min(1, (d - kausiPaiva('02-01')) / (kausiPaiva('03-22') - kausiPaiva('02-01'))));
     const maalis = d >= kausiPaiva('03-01') && d <= kausiPaiva('05-15');
     function arvioi(P0, tapa) {
@@ -194,11 +207,11 @@
       tulos[tapa] = PAIKAT.map(P => arvioi(P, tapa)).sort((a, b) => b.paino - a.paino).slice(0, 3)
         .map((x, i) => Object.assign(x, { sija: i + 1, tunnus: (tapa === 'ismete' ? 'I' : 'P') + (i + 1) }));
     }
-    tulos.tila = { pvm: kkpp(t), alennus: A, jaa_m: jaa, lumi: L, saa: S };
+    tulos.tila = { pvm: kkpp(t), alennus: A, jaa_m: jaa, jaa: J, lumi: L, saa: S };
     return tulos;
   }
 
-  const Varpula = { PAIKAT, kausiPaiva, kausiPaino, jaaArvio, alennus, lumiTila, suojasaa, vaellus, top3 };
+  const Varpula = { PAIKAT, kausiPaiva, kausiPaino, jaaArvio, jaaNyt, alennus, lumiTila, suojasaa, vaellus, top3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Varpula;
   else root.Varpula = Varpula;
 })(typeof window !== 'undefined' ? window : this);

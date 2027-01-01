@@ -1,4 +1,6 @@
-/* Pilkkitutka – retki.js v012 (29.11.2026): eteneminen 30 ja 60 min saapumisesta samalla matka-aikakaavalla kuin meno
+/* Pilkkitutka – retki.js v013 (1.1.2027): mönkijälle ja moottorikelkoille vähintään 15 cm teräsjäätä (Kotitapaturma.fi, SUH,
+ *   Luontoon.fi) [T]. Goldin kaava antoi niille 9–11 cm, eli alle yleisen ohjeen.
+ * v012 (29.11.2026): eteneminen 30 ja 60 min saapumisesta samalla matka-aikakaavalla kuin meno
  *   (rannan 20 km/h -vyöhyke mukana). Hannu 29.11.2026: Geminin "30 min / 1 h saapumisen jälkeen" = kuinka kauas ehtii,
  *   kun välineen purku ja käynnistys on vähennetty; purkuajat "varsin ok".
  * v011 (28.11.2026): Hannun välineet oletuksena, kuomukärry, reitin vaarat.
@@ -19,6 +21,7 @@
   const FMI_KANTAVUUS = [[20, 2000], [25, 3000], [30, 4500], [40, 7000], [50, 12000], [60, 17000], [70, 23000], [80, 31000], [90, 39000], [100, 48000]];
   const GOLD_A = 5.0;      // kg/cm²: taulukon 20 cm / 2,0 t -> alle 2 t:n massoille h = √(m/A) (Goldin kaava) [L]
   const JALAN_MIN_CM = 5;  // SUH: 5 cm virheetöntä teräsjäätä kantaa yksin kulkevan [T]
+  const MOOTTORI_MIN_CM = 15; // moottorikelkka ja mönkijä vähintään 15 cm (Kotitapaturma.fi / SUH, Luontoon.fi) [T]
   // FMI:n pakkasvaroitus (lämpötila tai pakkasen purevuus), Keski-Suomi: keltainen −25, oranssi −35, punainen −40 °C [T]
   const HYY_TASOT = [-25, -35, -40];
   const RANTA_KMH = 20, RANTA_KM = 0.3;   // FMI: rannan lähellä alle 20 km/h [T]; vyöhykkeen leveys [O]
@@ -33,6 +36,11 @@
       if (massaKg <= m1) return h0 + (h1 - h0) * (massaKg - m0) / (m1 - m0);
     }
     return null;
+  }
+  /** Vaadittu jää välineelle: massasta laskettu, moottorivälineellä vähintään yleisen ohjeen 15 cm. */
+  function vaadittuJaaValineelle(v, massaKg) {
+    const h = vaadittuJaa(massaKg);
+    return h == null ? null : v.moottori ? Math.max(MOOTTORI_MIN_CM, h) : h;
   }
   /** FMI: teräsjää kokonaan, jäähän kiinni jäätynyt tumma kohvajää puolella, valkoinen kohvajää ei lainkaan [T]. */
   const tehollinenJaa = (terasCm, tummaCm) => (terasCm || 0) + 0.5 * (tummaCm || 0);
@@ -146,7 +154,7 @@
    *      auto: { km, kulutus, hinta, ev }, bensa }
    */
   function arvioi(v, o) {
-    const massa = (o.massat && o.massat[v.id]) || v.massa, vaad = vaadittuJaa(massa);
+    const massa = (o.massat && o.massat[v.id]) || v.massa, vaad = vaadittuJaaValineelle(v, massa);
     const jaa = o.jaaCm;
     const jaaTila = jaa == null ? 'tuntematon' : vaad == null || jaa < vaad ? 'ei' : jaa < vaad * 1.2 ? 'niukka' : 'täyttyy';
     const kapOk = v.kap >= (KUORMA[o.kuorma] || 2);
@@ -260,7 +268,7 @@
     return out.sort((x, y) => x.d - y.d);
   }
 
-  const PilkkiRetki = { OLETUS_KAYTOSSA, reittiVaarat, FMI_KANTAVUUS, GOLD_A, JALAN_MIN_CM, HYY_TASOT, VALINEET, KUORMA, LAJI, vaadittuJaa, tehollinenJaa, hyytavyys, kulkuTuuli,
+  const PilkkiRetki = { OLETUS_KAYTOSSA, reittiVaarat, FMI_KANTAVUUS, GOLD_A, JALAN_MIN_CM, MOOTTORI_MIN_CM, vaadittuJaaValineelle, HYY_TASOT, VALINEET, KUORMA, LAJI, vaadittuJaa, tehollinenJaa, hyytavyys, kulkuTuuli,
     hyyTaso, saaAjalla, sadeValilla, suunta, mista, nopeus, jumi, pysakointi, matkaMin, etenema, arvioi, jarjesta, kelpaa, lahtoikkuna, fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = PilkkiRetki;
   else root.PilkkiRetki = PilkkiRetki;
